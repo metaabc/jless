@@ -416,6 +416,10 @@ a:focus-visible,button:focus-visible,input:focus-visible,.key:focus-visible,.cat
       <select id="cCatSel" class="fsel" onchange="setChartCat(this.value)"></select>
     </div>
     <div class="chart"><div class="bars" id="bars"></div><div class="ttl" id="chartTtl"></div></div>
+    <div class="subs" id="donutSec" style="display:none"><div class="sub-ttl">🥧 分類佔比</div>
+      <canvas id="donutCv" role="img" aria-label="支出分類佔比圓餅圖" style="display:block;margin:6px auto 4px;max-width:100%"></canvas>
+      <div id="donutLegend"></div>
+    </div>
     <div class="subs" id="budgetDetail" style="display:none"><div class="sub-ttl">💰 本月分類預算</div><div id="budgetCats"></div></div>
     <div class="subs" id="subs"></div>
     <button class="btn" onclick="shareChart()" style="margin:12px 16px 16px">📤 分享統計圖</button>
@@ -1089,9 +1093,45 @@ function setChartAcc(v){fAcc=v;renderChart();}
 function setChartCat(v){fCat=v;renderChart();}
 function chartBuckets(){var d=buckets();if(chartMode==='month')d=d.slice().reverse();return d;}
 
+/* 分類佔比圓餅圖：以 CSS 變數取色，隨主題／夜間模式自動調整 */
+var DONUT_COLORS=['--accent','--green','--orange','--blue','--purple','--teal','--gold','--red'];
+function renderDonut(){
+  var sec=document.getElementById('donutSec');if(!sec)return;
+  var subs=catSubtotals();
+  if(!subs.length){sec.style.display='none';return;}
+  sec.style.display='block';
+  var total=subs.reduce(function(s,x){return s+(+x.v||0);},0);
+  if(total<=0){sec.style.display='none';return;}
+  var cv=document.getElementById('donutCv'),x=cv.getContext('2d');
+  var S2=2,R=76,r=48,cx=90,cy=90;
+  cv.width=cx*2*S2;cv.height=cy*2*S2;cv.style.width=(cx*2)+'px';cv.style.height=(cy*2)+'px';
+  x.scale(S2,S2);x.clearRect(0,0,cx*2,cy*2);
+  var a=-Math.PI/2,palette=[];
+  subs.slice(0,8).forEach(function(s,i){
+    var frac=(+s.v||0)/total,ang=frac*Math.PI*2;
+    var col=JLessShare.getVar(DONUT_COLORS[i%DONUT_COLORS.length],'#c23b6a');palette.push(col);
+    x.beginPath();x.moveTo(cx,cy);x.arc(cx,cy,R,a,a+ang);x.closePath();
+    x.fillStyle=col;x.fill();
+    a+=ang;
+  });
+  x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);
+  x.fillStyle=JLessShare.getVar('--panel','#fff');x.fill();
+  x.fillStyle=JLessShare.getVar('--ink','#3b2530');x.textAlign='center';
+  x.font='bold 17px sans-serif';x.fillText(fmt(total),cx,cy+2);
+  x.font='11px sans-serif';x.fillStyle=JLessShare.getVar('--muted','#8b7380');x.fillText('合計',cx,cy+19);
+  var legend=document.getElementById('donutLegend');
+  legend.innerHTML=subs.slice(0,8).map(function(s,i){
+    var pct=Math.round((+s.v||0)/total*100);
+    return '<div style="display:flex;align-items:center;gap:7px;font-size:12px;padding:3px 2px;color:var(--ink2)">'+
+      '<i style="width:11px;height:11px;border-radius:3px;background:'+palette[i]+';flex:0 0 auto"></i>'+
+      '<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(s.icon||'')+' '+esc(s.name)+'</span>'+
+      '<span style="color:var(--muted)">'+pct+'%</span></div>';
+  }).join('');
+}
 function renderChart(){
   syncChartFilters();
   var data=chartBuckets();
+  renderDonut();
   var max=0;data.forEach(function(b){if(b.v>max)max=b.v;});
   var box=document.getElementById('bars');
   box.className='bars'+(chartMode==='month'?' hmode':'');

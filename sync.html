@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fffaf3">
+<title>與電腦同步 — JLess小助手</title>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<style>
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;font-size:calc(14px*var(--fs));line-height:1.7}
+  .wrap{max-width:620px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 20px) 16px calc(env(safe-area-inset-bottom) + 40px)}
+  h1{font-size:20px;margin:0 0 4px}
+  .lead{color:var(--muted);font-size:12.5px;margin:0 0 18px;line-height:1.75}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:var(--shadow-sm,0 2px 10px rgba(0,0,0,.04))}
+  .card h2{font-size:15px;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+  .card h2 .n{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:8px;background:var(--accent-soft);color:var(--accent);font-size:13px;font-weight:700;flex:0 0 auto}
+  .card p{margin:6px 0;font-size:13px;color:var(--ink2)}
+  .card ol,.card ul{margin:8px 0;padding-left:22px;font-size:13px;color:var(--ink2)}
+  .card li{margin:5px 0}
+  .tag{display:inline-block;font-size:11px;font-weight:600;border-radius:999px;padding:2px 9px;margin-left:6px;vertical-align:middle}
+  .t-rec{background:var(--green-bg);color:var(--green)}
+  .t-easy{background:var(--accent-soft);color:var(--accent)}
+  .t-adv{background:var(--orange-bg);color:var(--orange)}
+  code{background:var(--line2);border-radius:6px;padding:1px 6px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:var(--ink)}
+  .warn{background:var(--orange-bg);border:1px solid var(--orange-line);color:var(--ink2);border-radius:12px;padding:11px 13px;font-size:12.5px;margin:12px 0}
+  .warn b{color:var(--orange)}
+  .steps{display:flex;gap:10px;align-items:flex-start;margin:9px 0}
+  .steps .k{flex:0 0 auto;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+  .steps .c{flex:1;font-size:13px;color:var(--ink2)}
+  a{color:var(--accent)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:10px 16px;border-radius:12px;border:1px solid var(--accent);background:var(--accent);color:#fff;font-size:13.5px;font-weight:700;text-decoration:none;cursor:pointer;margin:6px 6px 0 0}
+  .btn.ghost{background:var(--panel);color:var(--accent)}
+  .foot{text-align:center;color:var(--muted);font-size:11.5px;margin-top:20px;line-height:1.8}
+  .cmp{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+  .cmp th,.cmp td{border:1px solid var(--line);padding:7px 9px;text-align:left;color:var(--ink2);vertical-align:top}
+  .cmp th{background:var(--line2);color:var(--ink);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>與電腦同步</h1>
+  <p class="lead">這套工具把所有資料只存在「本機瀏覽器」，沒有伺服器。因此手機與電腦<b>不會自動同步</b>，必須靠「備份檔」搬運。選一個方法，單向或雙向都能達成。以下按推薦程度排列。</p>
+
+  <div class="card">
+    <h2><span class="n">1</span>雲端硬碟中轉 <span class="tag t-rec">最推薦</span></h2>
+    <p>利用 OneDrive／Google 雲端硬碟／Dropbox／堅果雲，讓兩台裝置都能看到同一個備份檔。完全不需額外軟體。</p>
+    <div class="steps"><span class="k">A</span><span class="c">手機端「設定 → 資料備份」匯出（可設密碼加密），把 <code>jless-backup-*.json</code> 存到雲端硬碟 App 的同步資料夾。</span></div>
+    <div class="steps"><span class="k">B</span><span class="c">電腦端開啟同一雲端硬碟（網頁或桌面版），下載該 JSON 到本機。</span></div>
+    <div class="steps"><span class="k">C</span><span class="c">電腦版 JLess「設定 → 資料備份 → 匯入全部資料」，選「合併」或「取代」，若加密會提示輸入密碼。</span></div>
+    <p style="margin-top:8px">反向（電腦→手機）同樣程序即可。想自動一點，把雲端硬碟設為「自動同步該資料夾」。</p>
+  </div>
+
+  <div class="card">
+    <h2><span class="n">2</span>本機網路共用資料夾 <span class="tag t-easy">無雲端</span></h2>
+    <p>若兩台裝置在同一 Wi-Fi，可用 Windows 共用資料夾（SMB）或 NAS。</p>
+    <ol>
+      <li>電腦建立資料夾，右鍵「內容 → 共用 → 共用此資料夾」，記下路徑如 <code>\\PC\share</code>。</li>
+      <li>手機用檔案管理器（如 Solid Explorer）連到該共用資料夾。</li>
+      <li>匯出的 JSON 放進去，電腦端再從該資料夾匯入。</li>
+    </ol>
+    <div class="warn"><b>限制：</b>瀏覽器不能直接讀寫 SMB 共用資料夾，必須透過檔案管理器「搬运」檔案。這本是優點——你的資料不會經第三方伺服器。</div>
+  </div>
+
+  <div class="card">
+    <h2><span class="n">3</span>USB／Zip 直傳 <span class="tag t-easy">一次性</span></h2>
+    <p>換機或偶爾同步時最單純：手機用 USB 接電腦，把 <code>jless-backup-*.json</code> 複製過去；或壓成 Zip 用電郵／訊息傳給自己。</p>
+    <p>建議備份檔<b>設密碼加密</b>，即使經電郵傳送也不會外洩內容。</p>
+  </div>
+
+  <div class="card">
+    <h2><span class="n">4</span>區域網路 WebDAV / 自建中繼 <span class="tag t-adv">進階</span></h2>
+    <p>若你架得來源站（如 NAS 開啟 WebDAV），可寫一層自動化：備份檔固定放同一網址，兩端都用 <code>fetch</code> 上傳／下載。</p>
+    <div class="warn"><b>現況：</b>瀏覽器有同源政策（CORS），一般 WebDAV 不允許網頁直接讀寫；除非該服務明確開放 CORS，否则此方法會失敗。因此本工具目前<b>不內建</b> WebDAV 同步，避免給你一個不可用的開關。</div>
+  </div>
+
+  <div class="card">
+    <h2>方法比較</h2>
+    <table class="cmp">
+      <tr><th>方法</th><th>需額外軟體</th><th>資料經第三方</th><th>適合</th></tr>
+      <tr><td>雲端硬碟中轉</td><td>否</td><td>是（加密後安全）</td><td>日常、跨地點</td></tr>
+      <tr><td>本機網路共用</td><td>檔案管理器</td><td>否</td><td>家中、注重隱私</td></tr>
+      <tr><td>USB／Zip</td><td>否</td><td>可選</td><td>換機、一次性</td></tr>
+      <tr><td>WebDAV</td><td>伺服器</td><td>視架設而定</td><td>進階自動化</td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>重要提醒</h2>
+    <ul>
+      <li>「<b>合併</b>」會保留兩邊資料、只補缺少的項目；「<b>取代</b>」會用備份覆蓋目前全部內容。首次同步建議先匯出一份現況備份。</li>
+      <li>偏好設定（主題、提醒、搜尋記錄）在合併時一律保留本機，不被覆蓋。</li>
+      <li>打卡紀錄、已完成狀態在回收桶「合併還原」時不會還原；正式同步請用「備份檔取代」。</li>
+      <li>相片與團購券體積大，若只要同步文字資料，匯出時可取消勾選「包含相片與團購券」。</li>
+    </ul>
+  </div>
+
+  <div style="margin-top:16px">
+    <a class="btn" href="index.html">返回小助手</a>
+    <a class="btn ghost" href="index.html?view=settings">前往設定備份</a>
+  </div>
+  <p class="foot">JLess小助手 · 資料只存本機，同步由你掌控<br>本頁僅提供操作說明，不會上傳任何資料</p>
+</div>
+</body>
+</html>

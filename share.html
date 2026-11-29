@@ -8,6 +8,7 @@
 <title>分享到小助手</title>
 <link rel="stylesheet" href="theme.css">
 <script src="theme.js"></script>
+<script src="jless-common.js"></script>
 <style>
   body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
   .wrap{max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 22px) 18px calc(env(safe-area-inset-bottom) + 28px)}
@@ -86,32 +87,25 @@ function saveAs(kind){
   var t=document.getElementById('sTitle').value.trim();
   var body=document.getElementById('sText').value.trim();
   if(!t&&!body){toast('請先輸入內容');return;}
+  /* 統一走共用新增 API：與快速新增、PWA 捷徑共用同一套寫入邏輯 */
+  if(!window.JLess||!JLess.add){toast('共用模組尚未載入');return;}
+  var data,title,file;
   if(kind==='bookmark'){
     var u=validUrl(url||firstUrl(body))||validUrl(body);
     if(!u){toast('書籤需要有效網址');return;}
-    var db=null;try{db=JSON.parse(lsGet('bookmark_mgr_v1'));}catch(e){}
-    if(!db||!Array.isArray(db.bookmarks))db={bookmarks:[],cats:[],groups:[]};
-    if(db.bookmarks.some(function(b){return b&&b.url===u;})){toast('這個網址已在書籤中');return;}
-    db.bookmarks.push({id:uid('b'),url:u,title:t||u.replace(/^https?:\/\//,'').slice(0,60),tags:[],cats:[],desc:body===u?'':body,img:'',pinned:false,seq:-Date.now(),added:Date.now()});
-    if(!lsSet('bookmark_mgr_v1',JSON.stringify(db))){toast('儲存失敗');return;}
-    done('已加入書籤',t||u,'bookmark.html');
-    return;
+    data={url:u,title:t||u.replace(/^https?:\/\//,'').slice(0,60),desc:body===u?'':body};
+    file='bookmark.html';
+  }else if(kind==='todo'){
+    data={title:(t||body.split('\n')[0]||'分享的任務').slice(0,100),content:body};
+    file='todo.html';
+  }else{
+    data={title:t||'分享的筆記',body:body};
+    file='note.html';
   }
-  if(kind==='todo'){
-    var raw=lsGet('jless_todo_v1'),d=null;try{d=JSON.parse(raw);}catch(e){}
-    if(!d||!Array.isArray(d.lists)||!d.lists.length)d={v:1,lists:[{id:uid('l'),name:'我的清單',tasks:[],completed:[]}]};
-    var l=d.lists[0];if(!Array.isArray(l.tasks))l.tasks=[];
-    l.tasks.unshift({id:uid('t'),title:(t||body.split('\n')[0]||'分享的任務').slice(0,100),content:body,due:'',time:'',tags:[],repeat:'none',done:false,completedAt:0,pin:false,attach:[]});
-    if(!lsSet('jless_todo_v1',JSON.stringify(d))){toast('儲存失敗');return;}
-    done('已加入待辦',t||'新任務','todo.html');
-    return;
-  }
-  var raw2=lsGet('jless_note_v1'),n=null;try{n=JSON.parse(raw2);}catch(e){}
-  if(!n||!Array.isArray(n.lists)||!n.lists.length)n={v:1,lists:[{id:uid('l'),name:'我的筆記',notes:[]}]};
-  var nl=n.lists[0];if(!Array.isArray(nl.notes))nl.notes=[];
-  nl.notes.unshift({id:uid('n'),title:(t||'分享的筆記').slice(0,80),body:body,color:'#ffffff',img:'',items:null,pin:false,ts:Date.now()});
-  if(!lsSet('jless_note_v1',JSON.stringify(n))){toast('儲存失敗');return;}
-  done('已加入筆記',t||'分享的筆記','note.html');
+  var r=JLess.add(kind,data);
+  if(!r.ok){toast(r.msg||'儲存失敗');return;}
+  title=t||(kind==='bookmark'?(data.title||'書籤'):(kind==='todo'?'新任務':'分享的筆記'));
+  done(r.msg,title,file);
 }
 function done(title,what,file){
   document.getElementById('form').style.display='none';

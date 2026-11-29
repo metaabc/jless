@@ -2,6 +2,8 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
+<!-- 縱深防護：阻斷外嵌物件／base 標籤注入／表單劫持；inline 腳本是此本的架構所需故保留 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#fffaf3">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -64,7 +66,7 @@
   /* ===== Header ===== */
   header{
     position:sticky;top:0;z-index:20;
-    background:linear-gradient(180deg, rgba(255,250,243,.96), rgba(255,250,243,.86));
+    background:linear-gradient(180deg, var(--header-a), var(--header-b));
     backdrop-filter:saturate(140%) blur(10px);
     border-bottom:1px solid var(--line);
     padding:calc(env(safe-area-inset-top) + 10px) 16px 10px;
@@ -115,11 +117,11 @@
   .card .ic{width:44px;height:44px;border-radius:13px;display:flex;align-items:center;
     justify-content:center;font-size:calc(23px * var(--fs));background:var(--accent-soft);border:1px solid var(--accent-line);flex:0 0 auto}
   .card .nm{font-size:calc(15px * var(--fs));font-weight:700;line-height:1.3;flex:1 1 auto;min-width:48px;align-self:center}
-  .card .ds{font-size:calc(12px * var(--fs));color:#7a6670;line-height:1.55;flex:1}
+  .card .ds{font-size:calc(12px * var(--fs));color:var(--ink2);line-height:1.55;flex:1}
   .card .tag{display:inline-flex;align-self:flex-start;font-size:calc(10.5px * var(--fs));font-weight:600;
-    color:var(--teal);background:#e3f3f1;border-radius:999px;padding:2px 8px;flex:1 1 100%}
+    color:var(--teal);background:var(--green-bg);border-radius:999px;padding:2px 8px;flex:1 1 100%}
   .card .soon{display:inline-flex;align-self:flex-start;font-size:calc(10.5px * var(--fs));font-weight:700;
-    color:#cf5a4c;background:#fdecea;border-radius:999px;padding:2px 8px;flex:1 1 100%}
+    color:var(--red);background:var(--red-bg);border-radius:999px;padding:2px 8px;flex:1 1 100%}
   .card .xarea{display:flex;flex-wrap:wrap;align-items:center;flex:1 1 100%;min-height:20px;row-gap:6px}
   .card .go{position:absolute;right:12px;bottom:12px;font-size:calc(13px * var(--fs));color:var(--accent);opacity:.55}
   .card.list .txt{flex:1 1 auto;min-width:0}
@@ -176,7 +178,7 @@
   .bk-state{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:11px 13px;
     font-size:calc(12px * var(--fs));color:var(--ink2);line-height:1.6;margin:8px 0}
   .bk-state b{color:var(--ink)}
-  .bk-state .warn{color:#b45309}
+  .bk-state .warn{color:var(--orange)}
   .bk-opt{display:flex;align-items:center;gap:8px;font-size:calc(12px * var(--fs));color:var(--ink2);
     background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:11px 13px;margin-bottom:8px}
   .bk-opt input{width:17px;height:17px;accent-color:var(--accent)}
@@ -188,7 +190,7 @@
   /* ===== Bottom tab bar (phone menu) ===== */
   nav{
     position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:560px;z-index:30;
-    background:linear-gradient(180deg, rgba(255,250,243,0), rgba(255,250,243,.96) 30%);
+    background:linear-gradient(180deg, var(--nav-a), var(--nav-b) 30%);
     padding:8px 10px calc(env(safe-area-inset-bottom) + 8px);
   }
   .tabbar{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:18px;
@@ -291,6 +293,7 @@
 }
 </script>
 <script src="theme.js"></script>
+<script src="jless-secure.js"></script>
 <script src="jless-common.js"></script>
 </head>
 <body>
@@ -314,6 +317,7 @@
       <div class="chips" id="chips"></div>
       <div id="focusBox"></div>
       <div id="walletBox"></div>
+      <div id="digestBox"></div>
       <div class="sec-title">
         <h2>應用</h2>
         <span class="home-tools">
@@ -356,6 +360,8 @@
       <div class="sec-title" style="margin-top:20px"><h2>皮膚設定</h2><span class="hint">顏色與字型大小</span></div>
       <div class="skin-box" id="skinBox"></div>
       <button class="reset" onclick="resetSettings()">重設為預設顯示</button>
+      <button class="reset" onclick="setupPin()">🔒 設定／變更進階 PIN</button>
+      <div class="note">進階功能（財富、圖文翻譯）以 PIN 保護，PIN 只以雜湊儲存於本機，不再使用通用密碼。</div>
       <div class="sec-title" style="margin-top:20px"><h2>夜間模式</h2><span class="hint">跟隨系統或手動</span></div>
       <div class="mode-row" id="modeRow">
         <button type="button" data-mode="auto" onclick="setThemeMode('auto')">跟隨系統</button>
@@ -368,6 +374,9 @@
       <button class="reset" onclick="JLess.quick.open()">＋ 快速新增（待辦／筆記／支出）</button>
       <div class="bk-state" id="backupState">檢查備份狀態…</div>
       <label class="bk-opt"><input type="checkbox" id="bkMedia" checked> 包含相片與團購券（檔案較大，但換機必備）</label>
+      <label class="bk-opt" style="flex-wrap:wrap"><span style="flex:1 1 100%">🔐 備份密碼（選填，加密後忘記無法找回）</span>
+        <input type="password" id="bkPwd" placeholder="留空＝不加密" autocomplete="new-password" style="flex:1;min-width:0;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:9px 11px;font-size:13px;outline:none">
+      </label>
       <div class="mode-row" id="importModeRow">
         <button type="button" data-im="merge" onclick="setImportMode('merge')">匯入：合併</button>
         <button type="button" data-im="replace" onclick="setImportMode('replace')">匯入：取代</button>
@@ -376,6 +385,7 @@
       <button class="reset" onclick="importAll()">⬆️ 匯入全部資料</button>
       <input type="file" id="allFile" accept="application/json,.json" style="display:none" onchange="onAllFile(event)">
       <div class="note">匯出包含各應用資料、相簿相片與團購券（可取消勾選）。<br>「合併」只加入備份中未有的項目，保留現有記錄；「取代」會以備份覆蓋目前全部內容。</div>
+      <button class="reset" onclick="location.href='sync.html'">🔄 如何與電腦同步？（操作說明）</button>
       <div class="sec-title" style="margin-top:20px"><h2>儲存空間</h2><span class="hint">本機用量</span></div>
       <div class="storage-box" id="storageBox">計算中…</div>
       <button class="reset" style="margin-top:8px" onclick="askNotify()">🔔 開啟到期提醒</button>
@@ -920,13 +930,13 @@ function renderFocus(){
       '<button onclick="completeTodo(\''+x.listId+'\',\''+x.task.id+'\')" aria-label="完成 '+(x.task.title||'待辦')+'" style="width:32px;height:32px;border-radius:50%;flex:0 0 auto;cursor:pointer;border:1.5px solid var(--line);background:var(--panel);color:var(--muted);font-size:14px"></button>'+
       '<div style="flex:1;min-width:0;font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+hEsc(x.task.title)+
         (x.task.repeat&&x.task.repeat!=='none'?'<span style="font-size:10.5px;color:var(--green,#2e8f7e);margin-left:6px">↻ '+({daily:'每日',weekly:'每週',monthly:'每月'}[x.task.repeat]||'重複')+'</span>':'')+'</div>'+
-      '<span style="font-size:10.5px;flex:0 0 auto;color:'+(late?'#d9534f':'var(--muted)')+'">'+(late?'逾期':'今天')+(x.task.time?' '+x.task.time:'')+'</span>'+
+      '<span style="font-size:10.5px;flex:0 0 auto;color:'+(late?'var(--red)':'var(--muted)')+'">'+(late?'逾期':'今天')+(x.task.time?' '+x.task.time:'')+'</span>'+
     '</div>');
   });
 
   var chips=[];
   var spend=monthSpend(),prev=monthSpend(prevMonth()),delta=prev>0?Math.round((spend-prev)/prev*100):0;
-  if(spend>0)chips.push('<a href="quickbook.html" onclick="markFromHome()" style="text-decoration:none;color:var(--ink2);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 10px;font-size:11.5px;white-space:nowrap">🧾 本月支出 '+spend.toLocaleString('zh-Hant',{maximumFractionDigits:2})+(prev>0?' <span style="color:'+(delta>0?'#d9534f':'#2f9e6e')+'">'+(delta>0?'+':'')+delta+'%</span>':'')+'</a>');
+  if(spend>0)chips.push('<a href="quickbook.html" onclick="markFromHome()" style="text-decoration:none;color:var(--ink2);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 10px;font-size:11.5px;white-space:nowrap">🧾 本月支出 '+spend.toLocaleString('zh-Hant',{maximumFractionDigits:2})+(prev>0?' <span style="color:'+(delta>0?'var(--red)':'var(--green)')+'">'+(delta>0?'+':'')+delta+'%</span>':'')+'</a>');
   var mb=readJSON('jless_member_v1');
   if(mb&&Array.isArray(mb.members)&&mb.members.length){
     var alive={};mb.members.forEach(function(m){alive[m.id]=1;});
@@ -940,13 +950,13 @@ function renderFocus(){
       var d=new Date(f.expiry+'T00:00:00');
       if(!isNaN(d.getTime())&&d>=t0&&d<=new Date(t0.getTime()+7*864e5))soon++;
     });
-    if(soon>0)chips.push('<a href="consume.html" onclick="markFromHome()" style="text-decoration:none;color:#b45309;background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:999px;padding:6px 10px;font-size:11.5px;white-space:nowrap">🔔 7 日內到期 '+soon+' 張</a>');
+    if(soon>0)chips.push('<a href="consume.html" onclick="markFromHome()" style="text-decoration:none;color:var(--orange);background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:999px;padding:6px 10px;font-size:11.5px;white-space:nowrap">🔔 7 日內到期 '+soon+' 張</a>');
   }catch(e){}
   try{
     var meta=JLessBackup.meta(),last=+meta.lastExport||0;
     var days=last?Math.floor((Date.now()-last)/864e5):-1;
-    if(days<0)chips.push('<button type="button" onclick="quickBackup()" style="cursor:pointer;color:#b45309;background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:999px;padding:6px 10px;font-size:11.5px;white-space:nowrap">💾 尚未備份 · 立即備份</button>');
-    else if(days>=7)chips.push('<button type="button" onclick="quickBackup()" style="cursor:pointer;color:#b45309;background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:999px;padding:6px 10px;font-size:11.5px;white-space:nowrap">💾 備份已 '+days+' 日 · 立即備份</button>');
+    if(days<0)chips.push('<button type="button" onclick="quickBackup()" style="cursor:pointer;color:var(--orange);background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:999px;padding:6px 10px;font-size:11.5px;white-space:nowrap">💾 尚未備份 · 立即備份</button>');
+    else if(days>=7)chips.push('<button type="button" onclick="quickBackup()" style="cursor:pointer;color:var(--orange);background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:999px;padding:6px 10px;font-size:11.5px;white-space:nowrap">💾 備份已 '+days+' 日 · 立即備份</button>');
   }catch(e){}
 
   var streak=habitStreak();
@@ -966,7 +976,7 @@ function renderFocus(){
       '<b style="font-size:13px;color:var(--ink)">今日</b>'+
       '<span style="font-size:11px;color:var(--muted)">'+(today.getMonth()+1)+' 月 '+today.getDate()+' 日 · 週'+wd+'</span>'+
       (total?'<span style="font-size:11px;color:var(--muted);margin-left:auto">習慣 '+done+'/'+total+'</span>':'')+
-      (streak>1?'<span style="font-size:11px;color:#b45309;margin-left:6px">🔥 '+streak+'</span>':'')+
+      (streak>1?'<span style="font-size:11px;color:var(--orange);margin-left:6px">🔥 '+streak+'</span>':'')+
     '</div>'+
     (lines.length?'<div style="margin-top:4px">'+lines.join('')+'</div>':'')+
     (chips.length?'<div style="display:flex;flex-wrap:wrap;gap:6px;'+(lines.length?'border-top:1px dashed var(--line);padding-top:9px;margin-top:4px':'margin-top:8px')+'">'+chips.join('')+'</div>':'')+
@@ -1000,7 +1010,7 @@ function renderWallet(){
   var d=walletData();
   var head='<button type="button" onclick="toggleWallet()" aria-expanded="'+open+'" style="width:100%;display:flex;align-items:center;gap:8px;border:none;background:none;cursor:pointer;padding:0;text-align:left">'+
     '<b style="font-size:13px;color:var(--ink)">💼 錢包</b>'+
-    '<span style="font-size:11.5px;color:var(--muted);margin-left:auto">'+(d.soon.length?'<span style="color:#b45309">'+d.soon.length+' 張將到期 · </span>':'')+'點開詳情</span>'+
+    '<span style="font-size:11.5px;color:var(--muted);margin-left:auto">'+(d.soon.length?'<span style="color:var(--orange)">'+d.soon.length+' 張將到期 · </span>':'')+'點開詳情</span>'+
     '<span style="color:var(--muted);font-size:13px">'+(open?'▾':'▸')+'</span></button>';
   var body='';
   if(open){
@@ -1010,10 +1020,59 @@ function renderWallet(){
       '<a href="quickbook.html" onclick="markFromHome()" style="text-decoration:none;background:var(--bg);border:1px solid var(--line);border-radius:11px;padding:9px 10px">'+
         '<div style="font-size:10.5px;color:var(--muted)">本月支出</div><div style="font-size:16px;font-weight:800;color:var(--ink)">$'+d.spend.toLocaleString('zh-Hant',{maximumFractionDigits:2})+'</div></a></div>'+
       (d.soon.length?'<div style="margin-top:9px;font-size:11px;color:var(--muted)">7 日內到期</div>'+d.soon.slice(0,3).map(function(x){
-        return '<a href="consume.html" onclick="markFromHome()" style="display:flex;gap:8px;align-items:center;text-decoration:none;color:var(--ink2);font-size:12px;padding:6px 0;border-top:1px dashed var(--line)"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🎟️ '+hEsc(x.name)+'</span><span style="color:#b45309;font-weight:700">'+(x.days===0?'今天':x.days+' 日')+'</span></a>';
+        return '<a href="consume.html" onclick="markFromHome()" style="display:flex;gap:8px;align-items:center;text-decoration:none;color:var(--ink2);font-size:12px;padding:6px 0;border-top:1px dashed var(--line)"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🎟️ '+hEsc(x.name)+'</span><span style="color:var(--orange);font-weight:700">'+(x.days===0?'今天':x.days+' 日')+'</span></a>';
       }).join(''):'<div style="margin-top:9px;font-size:11.5px;color:var(--muted)">近 7 日沒有到期 coupon</div>');
   }
   box.innerHTML='<div style="margin:9px 16px 0;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:16px">'+head+body+'</div>';
+}
+/* ===== 到期聚合：待辦逾期／券到期／記憶卡待溫習，集中一覽 ===== */
+function digestData(){
+  var items=[],today=isoToday(),t0=new Date();t0.setHours(0,0,0,0);
+  /* 逾期與今日待辦 */
+  var td=readJSON('jless_todo_v1');
+  if(td&&Array.isArray(td.lists))td.lists.forEach(function(l){
+    (l.tasks||[]).forEach(function(t){
+      if(!t||!t.due||t.due>today)return;
+      var late=t.due<today;
+      items.push({kind:'todo',icon:'✅',name:t.title||'待辦',detail:late?('逾期 '+t.due):'今天到期',urgent:late,file:'todo.html'});
+    });
+  });
+  /* 7 日內到期消費券 */
+  var cb=readJSON('coupon_book_v1');
+  (Array.isArray(cb&&cb.favs)?cb.favs:[]).forEach(function(f){
+    if(!f||!f.expiry)return;
+    var d=new Date(f.expiry+'T00:00:00');
+    if(isNaN(d.getTime()))return;
+    var dd=Math.ceil((d.getTime()-t0.getTime())/864e5);
+    if(dd>=0&&dd<=7)items.push({kind:'voucher',icon:'🎟️',name:f.name||f.shop||'優惠券',detail:dd===0?'今天到期':(dd+' 日後到期'),urgent:dd<=2,file:'consume.html'});
+  });
+  /* 記憶卡待溫習（若有 due 欄位） */
+  var fc=readJSON('flashcard_list_v1');
+  var cards=(Array.isArray(fc)?fc:(fc&&Array.isArray(fc.cards)?fc.cards:[]));
+  var dueN=0;cards.forEach(function(c){
+    if(!c||!c.due)return;
+    var d=new Date(c.due+'T00:00:00');
+    if(!isNaN(d.getTime())&&d<=new Date(t0.getTime()+864e5))dueN++;
+  });
+  if(dueN)items.push({kind:'flash',icon:'🗂️',name:'記憶卡待溫習',detail:dueN+' 張到期',urgent:false,file:'remember.html'});
+  items.sort(function(a,b){return (b.urgent?1:0)-(a.urgent?1:0);});
+  return items;
+}
+function renderDigest(){
+  var box=document.getElementById('digestBox');if(!box)return;
+  var items=digestData();
+  if(!items.length){box.innerHTML='';return;}
+  var show=items.slice(0,6);
+  var rows=show.map(function(x){
+    return '<a href="'+x.file+'" onclick="markFromHome()" style="display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--ink2);padding:8px 0;border-top:1px dashed var(--line)">'+
+      '<span style="font-size:16px;flex:0 0 auto">'+x.icon+'</span>'+
+      '<span style="flex:1;min-width:0;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+hEsc(x.name)+'</span>'+
+      '<span style="flex:0 0 auto;font-size:11px;color:'+(x.urgent?'var(--red)':'var(--muted)')+'">'+hEsc(x.detail)+'</span></a>';
+  }).join('');
+  box.innerHTML='<div style="margin:9px 16px 0;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:16px">'+
+    '<div style="display:flex;align-items:center;gap:8px"><b style="font-size:13px;color:var(--ink)">🔔 到期一覽</b>'+
+    '<span style="font-size:11px;color:var(--muted);margin-left:auto">'+items.length+' 項 · 點開處理</span></div>'+rows+
+    (items.length>6?'<div style="font-size:11px;color:var(--muted);text-align:center;padding-top:7px">另有 '+(items.length-6)+' 項，前往各應用查看</div>':'')+'</div>';
 }
 function toggleWallet(){
   var open=false;try{open=localStorage.getItem('jless_wallet_open_v1')==='1';}catch(e){}
@@ -1022,6 +1081,7 @@ function toggleWallet(){
 }
 function renderHome(){
   renderFocus();
+  renderDigest();
   const list = orderedHomeList();
   document.getElementById('homeCount').textContent = list.length + ' 個';
   document.getElementById('homeGrid').innerHTML =
@@ -1148,12 +1208,21 @@ function homeCardAtPoint(x,y){
   return null;
 }
 function resetSettings(){
-  if(!confirm('確定重設為預設顯示？')) return;
-  localStorage.removeItem(KEY);
-  localStorage.removeItem(ORDER_KEY);
+  /* 以 Undo 取代 confirm：先快照，重設後 5 秒內可復原 */
+  var snap=[];
+  [KEY,ORDER_KEY].forEach(function(k){
+    try{var v=localStorage.getItem(k);if(v!=null)snap.push({k:k,v:v});}catch(e){}
+  });
+  try{localStorage.removeItem(KEY);localStorage.removeItem(ORDER_KEY);}catch(e){}
   state = load();
   renderAllViews();
   go('settings');
+  if(snap.length && window.JLess && JLess.undo){
+    JLess.undo('已重設為預設顯示',function(){
+      snap.forEach(function(x){try{localStorage.setItem(x.k,x.v);}catch(e){}});
+      state=load();renderAllViews();go('settings');
+    });
+  }
 }
 
 /* ===== 全量備份／匯入（所有應用） ===== */
@@ -1193,7 +1262,7 @@ function renderStorage(){
   if(!window.JLessBackup||!JLessBackup.estimate){el.textContent='此瀏覽器不支援用量查詢';return;}
   JLessBackup.estimate().then(function(e){
     var pct=e.percent||0;
-    var color=pct>=80?'#d9534f':'var(--accent)';
+    var color=pct>=80?'var(--red)':'var(--accent)';
     el.innerHTML='本機資料 <b>'+JLessBackup.fmtSize(e.usage)+'</b>'+
       (e.quota?' / 可用 '+JLessBackup.fmtSize(e.quota):'')+
       (e.quota?'<div class="bar"><i style="width:'+Math.min(100,pct)+'%;background:'+color+'"></i></div><div style="font-size:11px;color:var(--muted)">已用 '+pct+'%'+(pct>=80?' · 建議清理相簿或備份後清空':'')+'</div>':'<div style="font-size:11px;color:var(--muted);margin-top:4px">此瀏覽器未提供總配額</div>');
@@ -1218,9 +1287,36 @@ function startBackupRemind(){
   if(!last||Date.now()-last<7*864e5)return;
   JLess.notify.schedule('backup_due',Date.now()+5000,'JLess 備份提醒','已超過 7 日未備份，開啟首頁點「立即備份」。');
 }
+function backupFileName(enc){
+  var d=new Date(),p=function(n){return(n<10?'0':'')+n;};
+  return 'jless-backup-'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+(enc?'-enc':'')+'.json';
+}
+function downloadText(text,name){
+  try{
+    var blob=new Blob([text],{type:'application/json;charset=utf-8'});
+    var url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download=name;a.rel='noopener';a.style.display='none';
+    document.body.appendChild(a);a.click();
+    setTimeout(function(){try{URL.revokeObjectURL(url);}catch(e){}if(a.parentNode)a.parentNode.removeChild(a);},5000);
+    return blob.size;
+  }catch(e){return 0;}
+}
 function exportAll(){
   var media=document.getElementById('bkMedia')?document.getElementById('bkMedia').checked:true;
+  var pwd=document.getElementById('bkPwd')?document.getElementById('bkPwd').value.trim():'';
   lbToast('正在整理資料…');
+  if(pwd){
+    if(!(window.JLessSecure&&JLessSecure.available())){lbToast('此瀏覽器不支援加密，請留空密碼');return;}
+    JLessBackup.encryptExport(pwd,function(payload,plain){
+      if(!payload){lbToast('加密失敗，請重試');return;}
+      var size=downloadText(payload,backupFileName(true));
+      if(!size){lbToast('匯出失敗：資料可能過大');return;}
+      JLessBackup.markExport();
+      lbToast('已匯出加密備份 '+JLessBackup.fmtSize(size));
+      renderBackupState();
+    });
+    return;
+  }
   JLessBackup.exportFull({includeMedia:media},function(ok,size,counts){
     if(!ok){alert('匯出失敗：資料可能過大，請取消「包含相片」再試。');return;}
     var extra=[];
@@ -1237,48 +1333,99 @@ function importAll(){
   if(!confirm(msg)) return;
   document.getElementById('allFile').click();
 }
+function finishImport(ok,msg){
+  if(!ok){ alert(msg||'匯入失敗'); return; }
+  lbToast(msg+'，重整中…');
+  setTimeout(function(){ location.reload(); }, 700);
+}
 function onAllFile(ev){
   var f=ev.target.files&&ev.target.files[0]; ev.target.value='';
   if(!f) return;
   var media=document.getElementById('bkMedia')?document.getElementById('bkMedia').checked:true;
-  JLessBackup.importFull(f,{mode:importMode,includeMedia:media},function(ok,msg){
-    if(!ok){ alert(msg||'匯入失敗'); return; }
-    lbToast(msg+'，重整中…');
-    setTimeout(function(){ location.reload(); }, 700);
-  });
+  var reader=new FileReader();
+  reader.onload=function(){
+    var isEnc=false;
+    try{isEnc=!!JLessBackup.detectEncrypted(String(reader.result||''));}catch(e){}
+    if(isEnc){
+      var pwd=prompt('這是加密備份檔，請輸入備份密碼：');
+      if(pwd===null)return;
+      JLessBackup.importEncrypted(f,pwd,{mode:importMode,includeMedia:media},finishImport);
+    }else{
+      JLessBackup.importFull(f,{mode:importMode,includeMedia:media},finishImport);
+    }
+  };
+  reader.onerror=function(){alert('讀取檔案失敗');};
+  reader.readAsText(f);
 }
-let advSwitchEl = null;
+let advSwitchEl = null, advMode = 'unlock'; /* unlock | migrate | setup | change */
+const SEC = window.JLessSecure;
 function toggleAdv(val, el){
   if(val){
     advSwitchEl = el;
-    openAdvModal();
+    openAdvModal(unlockedPinAvailable() ? 'unlock' : 'setup');
   }else{
     advUnlocked = false;
     try{ localStorage.setItem(ADV_KEY,'0'); }catch(e){}
     renderAllViews();
   }
 }
-function openAdvModal(){
+function unlockedPinAvailable(){ return !!(SEC && SEC.hasPin()); }
+/* 設定／變更 PIN：設定頁按鈕呼叫 */
+function setupPin(){
+  if(!SEC||!SEC.available()){ lbToast('此瀏覽器不支援加密 PIN'); return; }
+  if(!SEC.hasPin()){ openAdvModal('setup'); return; }
+  /* 已有 PIN：先驗證舊 PIN，通過後進入變更 */
+  openAdvModal('change');
+}
+function openAdvModal(mode){
+  advMode = mode || 'unlock';
   document.getElementById('advModal').style.display = 'flex';
-  const i = document.getElementById('advPwd');
-  i.value = ''; document.getElementById('advErr').style.display = 'none';
+  const i = document.getElementById('advPwd'), i2 = document.getElementById('advPwd2');
+  const sub = document.getElementById('advSub'), err = document.getElementById('advErr');
+  i.value=''; i2.value=''; err.style.display='none';
+  i2.style.display = (advMode==='setup'||advMode==='migrate'||advMode==='change') ? 'block' : 'none';
+  if(advMode==='setup') sub.textContent='首次設定 PIN（至少 4 位），僅存於本機';
+  else if(advMode==='migrate') sub.textContent='舊版萬用密碼已停用 · 請設定新的 PIN（至少 4 位）';
+  else if(advMode==='change') sub.textContent='輸入新 PIN（至少 4 位）';
+  else sub.textContent='請輸入 PIN 以解鎖進階功能';
   setTimeout(()=>i.focus(), 60);
 }
 function advCancel(){
   document.getElementById('advModal').style.display = 'none';
-  if(advSwitchEl) advSwitchEl.checked = false;
+  if(advSwitchEl && !advUnlocked) advSwitchEl.checked = false;
+}
+function advFail(msg){
+  const err=document.getElementById('advErr'),i=document.getElementById('advPwd');
+  err.textContent=msg||'PIN 錯誤，請重試'; err.style.display='block'; i.select();
+}
+function advUnlockedNow(){
+  advUnlocked = true;
+  try{ localStorage.setItem(ADV_KEY,'1'); }catch(e){}
+  document.getElementById('advModal').style.display='none';
+  renderAllViews();
 }
 function advSubmit(){
-  const i = document.getElementById('advPwd');
-  if(i.value === 'smart'){
-    advUnlocked = true;
-    try{ localStorage.setItem(ADV_KEY,'1'); }catch(e){}
-    document.getElementById('advModal').style.display = 'none';
-    renderAllViews();
-  }else{
-    document.getElementById('advErr').style.display = 'block';
-    i.select();
+  const i=document.getElementById('advPwd'), i2=document.getElementById('advPwd2');
+  const pin=String(i.value||'').trim();
+  if(!SEC||!SEC.available()){ advFail('瀏覽器不支援加密，無法使用 PIN'); return; }
+  if(advMode==='setup'||advMode==='migrate'){
+    if(pin.length<4){ advFail('PIN 至少需要 4 位'); return; }
+    if(pin!==i2.value){ advFail('兩次輸入的 PIN 不同'); return; }
+    SEC.setPin(pin).then(function(ok){ if(!ok){advFail('設定失敗');return;} advUnlockedNow(); });
+    return;
   }
+  if(advMode==='change'){
+    if(pin.length<4){ advFail('PIN 至少需要 4 位'); return; }
+    if(pin!==i2.value){ advFail('兩次輸入的 PIN 不同'); return; }
+    SEC.setPin(pin).then(function(ok){ if(!ok){advFail('設定失敗');return;} advUnlockedNow(); });
+    return;
+  }
+  /* unlock */
+  SEC.verify(pin).then(function(r){
+    if(r===true){ advUnlockedNow(); return; }
+    if(r==='migrate'){ openAdvModal('migrate'); return; }
+    advFail('PIN 錯誤，請重試');
+  });
 }
 
 function go(view){
@@ -1300,17 +1447,18 @@ startBackupRemind();
 try{
   if(new URLSearchParams(location.search).get('search')==='1')setTimeout(function(){JLess.search.open();},120);
 }catch(e){}
-window.addEventListener('jless:data',function(){renderFocus();});
+window.addEventListener('jless:data',function(){renderFocus();renderDigest();});
 window.addEventListener('storage',function(e){
-  if(e&&/jless_todo|habit_checkin|jless_quickbook|jless_member|coupon_book/.test(e.key||''))renderFocus();
+  if(e&&/jless_todo|habit_checkin|jless_quickbook|jless_member|coupon_book|flashcard/.test(e.key||'')){renderFocus();renderDigest();}
 });
 </script>
 <div id="advModal" class="adv-modal" style="display:none">
   <div class="adv-box">
     <div class="adv-title">開啟進階功能</div>
-    <div class="adv-sub">請輸入密碼以解鎖進階功能</div>
-    <input id="advPwd" class="adv-input" type="password" inputmode="text" placeholder="密碼" autocomplete="off" onkeydown="if(event.key==='Enter')advSubmit()">
-    <div class="adv-err" id="advErr" style="display:none">密碼錯誤，請重試</div>
+    <div class="adv-sub" id="advSub">請輸入 PIN 以解鎖進階功能（至少 4 位）</div>
+    <input id="advPwd" class="adv-input" type="password" inputmode="numeric" placeholder="PIN" autocomplete="off" maxlength="20" onkeydown="if(event.key==='Enter')advSubmit()">
+    <input id="advPwd2" class="adv-input" type="password" inputmode="numeric" placeholder="再輸入一次 PIN" autocomplete="off" maxlength="20" style="margin-top:9px;display:none">
+    <div class="adv-err" id="advErr" style="display:none">PIN 錯誤，請重試</div>
     <div class="adv-btns">
       <button class="adv-cancel" type="button" onclick="advCancel()">取消</button>
       <button class="adv-ok" type="button" onclick="advSubmit()">確定</button>

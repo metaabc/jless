@@ -118,6 +118,43 @@ function exportFull(opts,cb){
   }).catch(function(){if(cb)cb(false,0,{});});
 }
 
+/* ---------- 資料版本遷移：舊備份升級到現行結構 ---------- */
+var SCHEMA_VERSION=3;
+function migrateItems(items){
+  var notes=[];
+  Object.keys(items||{}).forEach(function(k){
+    var o;try{o=JSON.parse(items[k]);}catch(e){return;}
+    if(!o||typeof o!=='object')return;
+    var changed=false;
+    /* v2→v3：待辦任務補上 attach / repeat 欄位 */
+    if(k==='jless_todo_v1'&&Array.isArray(o.lists)){
+      o.lists.forEach(function(l){
+        ['tasks','completed'].forEach(function(arr){
+          (Array.isArray(l[arr])?l[arr]:[]).forEach(function(t){
+            if(!t||typeof t!=='object')return;
+            if(!Array.isArray(t.attach)){t.attach=[];changed=true;}
+            if(t.repeat==null){t.repeat='none';changed=true;}
+          });
+        });
+      });
+    }
+    /* 習慣補上 days 排程欄位（null＝每日） */
+    if(k==='habit_checkin_v1'&&Array.isArray(o.habits)){
+      o.habits.forEach(function(h){if(h&&Object.prototype.hasOwnProperty.call(h,'days')===false){h.days=null;changed=true;}});
+    }
+    /* 記帳補上 txns / templates 陣列 */
+    if(k==='jless_quickbook_v1'){
+      if(!Array.isArray(o.txns)){o.txns=[];changed=true;}
+      if(!Array.isArray(o.templates)){o.templates=[];changed=true;}
+    }
+    if(changed){
+      items[k]=JSON.stringify(o);
+      notes.push(k);
+    }
+  });
+  return notes;
+}
+
 /* ---------- 合併（只針對已知結構；其他應用保留現有資料） ---------- */
 function arr(v){return Array.isArray(v)?v:[];}
 function unionById(cur,inc){
@@ -261,6 +298,9 @@ function importFull(file,opts,cb){
     var items=(data&&data.items&&typeof data.items==='object')?data.items:null;
     if(!items&&data&&typeof data==='object'&&data.state){if(cb)cb(false,'這是單一應用的備份，請在該應用內匯入');return;}
     if(!items){if(cb)cb(false,'備份檔格式不正確');return;}
+    var validKeys=Object.keys(items).filter(function(k){return typeof items[k]==='string'&&items[k].length>0;});
+    if(!validKeys.length){if(cb)cb(false,'備份檔沒有可用的資料');return;}
+    migrateItems(items);
     var includeMedia=opts.includeMedia!==false;
     var mode=opts.mode==='merge'?'merge':'replace';
 
@@ -331,6 +371,90 @@ function importFromFile(file,keys,onDone){
   });
 }
 
+/* ---------- 加密備份（可選密碼；舊格式照常讀取） ---------- */
+function encryptExport(password,cb){
+  build({}).then(function(data){
+    var plain=JSON.stringify(data);
+    if(!password||!window.JLessSecure||!JLessSecure.available()){cb(null,plain);return;}
+    JLessSecure.encrypt(plain,password).then(function(enc){
+      cb(enc?'{"app":"jless-backup-enc","version":3,"payload":"'+enc+'"}':null,plain);
+    });
+  }).catch(function(){cb(null,null);});
+}
+function detectEncrypted(text){
+  try{
+    var o=JSON.parse(text);
+    if(o&&o.app==='jless-backup-enc'&&o.version===3&&o.payload)return o.payload;
+  }catch(e){}
+  return null;
+}
+function importEncrypted(file,password,opts,cb){
+  readFile(file,function(text){
+    if(text==null){if(cb)cb(false,'讀取失敗');return;}
+    var payload=detectEncrypted(text);
+    if(!payload){if(cb)cb(false,'並非加密備份檔');return;}
+    if(!window.JLessSecure||!JLessSecure.available()){if(cb)cb(false,'瀏覽器不支援解密');return;}
+    JLessSecure.decrypt(payload,password).then(function(plain){
+      if(plain==null){if(cb)cb(false,'密碼錯誤或檔案損毀');return;}
+      var tmp=plain;
+      /* 重用 importFull 的合併邏輯：直接解出 items 後走相同流程 */
+      var data;try{data=JSON.parse(tmp);}catch(e){if(cb)cb(false,'解密後內容不正確');return;}
+      applyData(data,opts,cb);
+    });
+  });
+}
+/* 由 importFull 抽出的套用邏輯 */
+function applyData(data,opts,cb){
+  opts=opts||{};
+  var items=(data&&data.items&&typeof data.items==='object')?data.items:null;
+  if(!items){if(cb)cb(false,'備份檔格式不正確');return;}
+  /* 結構校驗：拒絕空檔或非本機工具箱備份 */
+  var validKeys=Object.keys(items).filter(function(k){
+    var v=items[k];return typeof v==='string'&&v.length>0;
+  });
+  if(!validKeys.length){if(cb)cb(false,'備份檔沒有可用的資料');return;}
+  migrateItems(items);
+  var includeMedia=opts.includeMedia!==false;
+  var mode=opts.mode==='merge'?'merge':'replace';
+  if(window.JLess&&JLess.trash&&JLess.trash.snapshot){
+    try{
+      JLess.trash.snapshot('jless_todo_v1','匯入前：待辦');
+      JLess.trash.snapshot('jless_note_v1','匯入前：筆記');
+      JLess.trash.snapshot('jless_quickbook_v1','匯入前：記帳');
+      JLess.trash.snapshot('jless_member_v1','匯入前：會員');
+    }catch(e){}
+  }
+  var restored=0;
+  if(mode==='merge'){var r=mergeItems(items);restored=r.changed;}
+  else{
+    Object.keys(items).forEach(function(k){
+      if(opts.allKeys===false&&k.indexOf(PREFIX)!==0)return;
+      if(lsSet(k,String(items[k])))restored++;
+    });
+  }
+  var mediaJob=Promise.resolve({photos:0,vouchers:0});
+  if(includeMedia&&data.idb&&typeof data.idb==='object'){
+    var jobs=[];
+    IDB_LIST.forEach(function(it){
+      var bucket=data.idb[it.db];
+      var rows=bucket&&Array.isArray(bucket[it.store])?bucket[it.store]:null;
+      if(!rows)return;
+      jobs.push(writeStore(it.db,it.store,rows,mode==='replace').then(function(n){return {store:it.store,n:n};}));
+    });
+    mediaJob=Promise.all(jobs).then(function(list){
+      var o={photos:0,vouchers:0};
+      list.forEach(function(x){if(x.store==='photos')o.photos=x.n;if(x.store==='vouchers')o.vouchers=x.n;});
+      return o;
+    });
+  }
+  mediaJob.then(function(media){
+    var msg='已'+(mode==='merge'?'合併':'還原')+' '+restored+' 項資料';
+    if(media.photos)msg+='、'+media.photos+' 張相片';
+    if(media.vouchers)msg+='、'+media.vouchers+' 張券';
+    if(cb)cb(true,msg,{items:restored,media:media,mode:mode});
+  });
+}
+
 /* ---------- 用量與上次備份 ---------- */
 function estimate(){
   var local=0;
@@ -359,6 +483,7 @@ window.JLessBackup={
   allKeys:allKeys,export:exportKeys,exportFull:exportFull,
   importFromFile:importFromFile,importFull:importFull,
   build:build,estimate:estimate,meta:meta,markExport:markExport,fmtSize:fmtSize,
-  mergeItems:mergeItems,prefix:PREFIX,idbList:IDB_LIST
+  mergeItems:mergeItems,prefix:PREFIX,idbList:IDB_LIST,
+  encryptExport:encryptExport,importEncrypted:importEncrypted,detectEncrypted:detectEncrypted
 };
 })();

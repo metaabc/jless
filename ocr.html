@@ -363,26 +363,12 @@ canvas#canvas{display:block;max-width:100%;max-height:min(68vh,760px);width:auto
 .histitem .ha button{font-size:calc(11px * var(--fs,1));padding:5px 9px;border:1px solid var(--line);background:var(--bg);color:var(--ink2);border-radius:8px;cursor:pointer}
 </style>
 
-<!-- Google Analytics (GA4) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-G7H3M2VW8T"></script>
+<!-- 分析：統一走共用 ga.js（尊重 DNT、IP 匿名、離線靜默、不重複 page_view） -->
+<script src="ga.js"></script>
 <script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}   // 提前定義，確保頁面載入前也能排隊事件
-  gtag('js', new Date());
-  gtag('config', 'G-G7H3M2VW8T', {
-    send_page_view: false,
-    anonymize_ip: true,
-    page_location: 'https://jless.local/ocr.html',
-    page_title: document.title || 'ocr.html'
-  });
-  gtag('event', 'page_view', {
-    page_title: document.title || 'ocr.html',
-    page_path: '/ocr.html',
-    page_location: 'https://jless.local/ocr.html'
-  });
-  // 輕量事件輔助：即使 gtag 尚未載入也可安全呼叫
+  // 輕量事件輔助：即使 gtag 尚未載入或拒絕追蹤也可安全呼叫
   function gaEvent(name, params){
-    try { gtag('event', name, params || {}); } catch(e) {}
+    try { if(window.gtag) window.gtag('event', name, params || {}); } catch(e) {}
   }
 </script>
 <script type="application/ld+json">
@@ -717,8 +703,10 @@ canvas#canvas{display:block;max-width:100%;max-height:min(68vh,760px);width:auto
     _tessPromise = new Promise(function (resolve, reject) {
       var s = document.createElement("script");
       s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+      s.integrity = "sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F";
+      s.crossOrigin = "anonymous";
       s.onload = function () { resolve(window.Tesseract); };
-      s.onerror = function () { _tessPromise = null; reject(new Error("OCR 引擎載入失敗，請檢查網路連線")); };
+      s.onerror = function () { _tessPromise = null; reject(new Error("OCR 引擎載入失敗，可能是網路或完整性檢查失敗")); };
       document.head.appendChild(s);
     });
     return _tessPromise;

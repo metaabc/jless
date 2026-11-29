@@ -13,8 +13,33 @@
 'use strict';
 var J=window.JLess=window.JLess||{};
 
+var WRITE_WARN_AT=0,WRITE_FAIL_COUNT=0;
 function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
-function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return false;}}
+function lsSet(k,v){
+  try{localStorage.setItem(k,v);return true;}
+  catch(e){
+    WRITE_FAIL_COUNT++;
+    /* 配額滿／私密模式：明確提示，並標記隔離，避免靜默丟資料 */
+    var now=Date.now();
+    if(now-WRITE_WARN_AT>15000){
+      WRITE_WARN_AT=now;
+      try{toast('⚠️ 儲存失敗：本機空間已滿或瀏覽器限制，請先匯出備份');}catch(_){}
+    }
+    return false;
+  }
+}
+/* 讀取時驗證 JSON；損壞時自動隔離原件到 jless_corrupt_* 並回退預設值，
+   避免新資料直接覆蓋掉尚可搶救的內容。 */
+function readSafe(k,fallback){
+  var raw=lsGet(k);
+  if(raw==null)return fallback;
+  try{return JSON.parse(raw);}
+  catch(e){
+    try{localStorage.setItem('jless_corrupt_'+k+'_'+Date.now(),raw);}catch(_){}
+    try{toast('⚠️ 「'+k+'」資料損壞，已隔離備份，顯示為空');}catch(_){}
+    return fallback;
+  }
+}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function dateStr(ts){var d=new Date(ts||Date.now());function p(n){return(n<10?'0':'')+n;}return d.getFullYear()+'/'+p(d.getMonth()+1)+'/'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());}
 function pad(n){return (n<10?'0':'')+n;}
@@ -63,15 +88,31 @@ function toast(msg,action,fn){
 /* ---------- 回收桶：以整個 app key 快照支援還原 ---------- */
 var TKEY='jless_trash_v1', TMAX=40;
 function tlist(){
-  try{var a=JSON.parse(lsGet(TKEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}
+  var a=readSafe(TKEY,[]);return Array.isArray(a)?a:[];
 }
-function tsave(a){return lsSet(TKEY,JSON.stringify(a.slice(0,TMAX)));}
+/* 快照攜帶大小；回收桶依總量自動淘汰舊快照，避免吃爆 localStorage 配額 */
+var TSNAP_LIMIT=90*1024; /* 回收桶快照總量上限（位元組） */
+function tsize(){var n=0;tlist().forEach(function(x){n+=(x.value||'').length+(x.label||'').length+40;});return n;}
+function tput(a){
+  var list=a.slice(0,TMAX),total=0;
+  for(var i=0;i<list.length;i++){
+    var sz=(list[i].value||'').length+(list[i].label||'').length+40;
+    if(total+sz>TSNAP_LIMIT){list=list.slice(0,i);break;}
+    total+=sz;
+  }
+  return lsSet(TKEY,JSON.stringify(list));
+}
+function tsave(a){return tput(a);}
 function snapshot(key,label){
   if(!key)return;
   var v=lsGet(key);if(v===null)return;
   var a=tlist();
   a.unshift({id:'t'+Date.now()+Math.random().toString(36).slice(2,6),key:key,label:label||key,value:v,ts:Date.now()});
-  tsave(a);
+  if(!tput(a)){
+    /* 快照也放不下時，至少保留最近幾筆，並提示 */
+    tput(a.slice(0,5));
+    try{toast('回收桶空間不足，已自動清理舊快照');}catch(e){}
+  }
 }
 /* 合併還原：只把快照中有、目前沒有的項目加回，保留現有資料 */
 function keyOf(x){
@@ -115,7 +156,9 @@ function openTrash(){
   var a=tlist();
   var h='<div style="display:flex;align-items:center;margin-bottom:12px"><b style="font-size:15px;color:var(--ink,#3b2530)">回收桶</b>'+
     '<button data-x style="margin-left:auto;width:32px;height:32px;border-radius:9px;border:1px solid var(--line,#f0e2d8);background:var(--panel,#fff);cursor:pointer">✕</button></div>'+
-    '<p style="font-size:12px;color:var(--muted,#967f89);margin:0 0 12px">只保留最近 '+TMAX+' 筆。「合併還原」只加回不存在的項目；「取代」會覆蓋目前資料。</p>';
+    '<p style="font-size:12px;color:var(--muted,#967f89);margin:0 0 12px;line-height:1.7">只保留最近 '+TMAX+' 筆（並依容量自動淘汰）。<br>'+
+    '「合併還原」只加回目前沒有的項目，<b style="color:var(--ink2,#5b4750)">不會還原打卡紀錄、已完成／已使用狀態</b>（logs／done／completed 等）；'+
+    '「取代」才會完整覆蓋該應用目前資料，請謹慎使用。</p>';
   if(!a.length)h+='<p style="font-size:13px;color:var(--muted,#967f89);text-align:center;padding:24px 0">回收桶是空的</p>';
   a.forEach(function(x){
     h+='<div style="background:var(--panel,#fff);border:1px solid var(--line,#f0e2d8);border-radius:12px;padding:10px 12px;margin-bottom:8px">'+
@@ -237,6 +280,46 @@ function mark(html,term){
   return html.slice(0,i)+'<mark style="background:var(--accent-soft);color:var(--accent);border-radius:4px;padding:0 2px">'+
     html.slice(i,i+term.length)+'</mark>'+html.slice(i+term.length);
 }
+/* 比對評分：完全相等 > 詞首 > 包含 > 模糊(子序列)。回傳 0 代表不匹配。
+   模糊比對容許少數錯字／漏字，讓「買牛乳」也找得到「買牛奶」。 */
+function matchScore(text,term){
+  var s=String(text||''),t=String(term||'').trim().toLowerCase();
+  if(!t)return 0;
+  var ls=s.toLowerCase(),i=ls.indexOf(t);
+  if(i<0){
+    /* 子序列模糊 */
+    var j=0;
+    for(var k=0;k<ls.length&&j<t.length;k++)if(ls[k]===t[j])j++;
+    if(j===t.length)return 0.35;
+    /* 容許一個字不同（錯字）：逐字視窗比對 */
+    if(t.length>=2&&t.length<=8){
+      var best=0;
+      for(var w=0;w+t.length<=ls.length;w++){
+        var diff=0;
+        for(var z=0;z<t.length;z++)if(ls[w+z]!==t[z]){diff++;if(diff>1)break;}
+        if(diff<=1)best=Math.max(best,0.3);
+      }
+      if(best)return best;
+    }
+    return 0;
+  }
+  if(ls===t)return 4;
+  if(i===0)return 3;
+  if(/[\s,，、：:／/]/.test(ls[i-1]))return 2.5;
+  return 2;
+}
+function searchList(term){
+  term=String(term||'').trim();
+  if(!term)return [];
+  var out=[];
+  allEntriesCache.forEach(function(x){
+    var sc=matchScore(x.text,term);
+    if(sc>0)out.push({x:x,sc:sc});
+  });
+  out.sort(function(a,b){return b.sc-a.sc||String(a.x.text).length-String(b.x.text).length;});
+  return out.map(function(o){return o.x;});
+}
+var allEntriesCache=[];
 var RKEY='jless_search_recent_v1';
 function recent(){try{var a=JSON.parse(lsGet(RKEY)||'[]');return Array.isArray(a)?a.slice(0,6):[];}catch(e){return [];}}
 function pushRecent(q){
@@ -255,7 +338,7 @@ function openSearch(){
     '<button data-x style="width:34px;height:34px;border-radius:10px;border:1px solid var(--line,#f0e2d8);background:var(--panel,#fff);cursor:pointer">✕</button></div><div id="jSearchR"></div>';
   mask.appendChild(box);document.body.appendChild(mask);
   var q=box.querySelector('#jSearchQ'),r=box.querySelector('#jSearchR');
-  var all=entries();
+  allEntriesCache=entries();
   function itemHTML(x,term){
     var href=x.file+(DEEP[x.file]?'?q='+encodeURIComponent(term||x.text.slice(0,20)):'');
     return '<a href="'+href+'" data-s style="display:flex;gap:8px;text-decoration:none;color:inherit;background:var(--panel,#fff);border:1px solid var(--line,#f0e2d8);border-radius:10px;padding:9px 11px;margin-bottom:6px">'+
@@ -263,7 +346,7 @@ function openSearch(){
   }
   function show(term){
     term=String(term||'').trim();
-    var list=term?all.filter(function(x){return x.text.toLowerCase().indexOf(term.toLowerCase())>=0;}):[];
+    var list=term?searchList(term):[];
     if(!term){
       var rs=recent();
       var quick=[['待辦','todo.html','✅'],['記帳','quickbook.html','🧾'],['筆記','note.html','📝'],['會員','member.html','💳']];
@@ -295,7 +378,7 @@ function openSearch(){
   q.addEventListener('keydown',function(e){
     if(e.key==='Enter'&&q.value.trim()){
       pushRecent(q.value.trim());
-      var list=all.filter(function(x){return x.text.toLowerCase().indexOf(q.value.trim().toLowerCase())>=0;});
+      var list=searchList(q.value.trim());
       if(list.length){location.href=list[0].file+(DEEP[list[0].file]?'?q='+encodeURIComponent(q.value.trim()):'');}
     }
   });
@@ -311,7 +394,7 @@ function openSearch(){
   /* 背景補上團購券索引 */
   idbEntries().then(function(rows){
     if(!rows.length)return;
-    all=all.concat(rows);
+    allEntriesCache=allEntriesCache.concat(rows);
     if(q.value.trim())show(q.value);
   });
 }
@@ -342,24 +425,23 @@ function parseTodo(s){
   title=title.replace(/\s+/g,' ').trim();
   return {title:title||String(s||'').trim()||'新任務',due:due,time:time,tags:tags};
 }
-function addTodo(text){
+function addTodo(text,content){
   var p=parseTodo(text);
-  var raw=lsGet('jless_todo_v1'),d=null;
-  try{d=JSON.parse(raw);}catch(e){}
+  var d=readSafe('jless_todo_v1',null);
   if(!d||!Array.isArray(d.lists)||!d.lists.length)d={v:1,lists:[{id:uid('l'),name:'我的清單',tasks:[],completed:[]}]};
   var l=d.lists[0];if(!Array.isArray(l.tasks))l.tasks=[];
-  l.tasks.unshift({id:uid('t'),title:p.title,content:'',due:p.due,time:p.time,tags:p.tags,repeat:'none',done:false,completedAt:0,pin:false,attach:[]});
+  l.tasks.unshift({id:uid('t'),title:p.title,content:String(content||''),due:p.due,time:p.time,tags:p.tags,repeat:'none',done:false,completedAt:0,pin:false,attach:[]});
   lsSet('jless_todo_v1',JSON.stringify(d));
 }
-function addNote(text){
-  var raw=lsGet('jless_note_v1'),d=null;
-  try{d=JSON.parse(raw);}catch(e){}
+function addNote(text,title){
+  var d=readSafe('jless_note_v1',null);
   if(!d||!Array.isArray(d.lists)||!d.lists.length)d={v:1,lists:[{id:uid('l'),name:'我的筆記',notes:[]}]};
   var l=d.lists[0];if(!Array.isArray(l.notes))l.notes=[];
   var lines=String(text||'').split('\n');
-  var title=(lines.shift()||'').trim().slice(0,80);
-  var body=lines.join('\n').trim();
-  l.notes.unshift({id:uid('n'),title:title||body.slice(0,30)||'快速筆記',body:body,color:'#ffffff',img:'',items:null,pin:false,ts:Date.now()});
+  var body;
+  if(title){body=String(text||'').trim();}
+  else{title=(lines.shift()||'').trim().slice(0,80);body=lines.join('\n').trim();}
+  l.notes.unshift({id:uid('n'),title:String(title||'').slice(0,80)||body.slice(0,30)||'快速筆記',body:body,color:'#ffffff',img:'',items:null,pin:false,ts:Date.now()});
   lsSet('jless_note_v1',JSON.stringify(d));
 }
 function qbState(){
@@ -400,6 +482,7 @@ function openQuickAdd(type){
         return '<button data-t="'+k+'" class="'+((k===tab)?'on':'')+'" style="flex:1;min-height:44px;border-radius:11px;border:1px solid var(--line);background:'+((k===tab)?'var(--accent)':'var(--panel)')+';color:'+((k===tab)?'#fff':'var(--ink2)')+';font-weight:700;font-size:13px;cursor:pointer">'+x.split(':')[1]+'</button>';
       }).join('')+'</div>'+
     '<textarea id="jqText" rows="2" placeholder="一句話…例如：明天 3點 交作業 #工作" style="width:100%;min-height:52px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;padding:11px;font-size:14px;outline:none;resize:none"></textarea>'+
+    '<button id="jqMic" type="button" title="語音輸入" aria-label="語音輸入" style="margin-top:6px;min-height:34px;border:1px solid var(--line);background:var(--panel);color:var(--ink2);border-radius:10px;padding:6px 12px;font-size:12px;cursor:pointer">🎤 語音輸入</button>'+
     '<div id="jqExp" style="display:none;margin-top:10px">'+
       '<div style="display:flex;gap:8px"><input id="jqAmt" type="number" inputmode="decimal" step="any" min="0" placeholder="金額" value="'+(last.amount||'')+'" style="flex:1;min-height:44px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;padding:11px;font-size:14px;outline:none">'+
       '<input id="jqNote" placeholder="備註（可選）" list="jqNotes" style="flex:1.4;min-height:44px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;padding:11px;font-size:13px;outline:none">'+
@@ -411,6 +494,26 @@ function openQuickAdd(type){
   mask.appendChild(box);document.body.appendChild(mask);
   var ta=box.querySelector('#jqText'),exp=box.querySelector('#jqExp'),amt=box.querySelector('#jqAmt'),note=box.querySelector('#jqNote');
   var catBox=box.querySelector('#jqCats');
+  /* 語音輸入：僅用瀏覽器原生 SpeechRecognition（多數在本機處理），不支援時隱藏 */
+  var mic=box.querySelector('#jqMic'),SR=window.SpeechRecognition||window.webkitSpeechRecognition,rec=null,recOn=false;
+  if(!SR){mic.style.display='none';}
+  else{
+    mic.onclick=function(){
+      if(recOn){if(rec)rec.stop();return;}
+      try{
+        rec=new SR();rec.lang=(navigator.language&&navigator.language.indexOf('zh')===0)?navigator.language:'zh-Hant';
+        rec.continuous=false;rec.interimResults=true;
+        var base=ta.value.trim();
+        rec.onresult=function(e){
+          var txt='';for(var i=0;i<e.results.length;i++)txt+=e.results[i][0].transcript;
+          ta.value=(base?base+' ':'')+txt.trim();ta.focus();
+        };
+        rec.onerror=function(){recOn=false;mic.textContent='🎤 語音輸入';toast('語音輸入失敗，請檢查麥克風權限');};
+        rec.onend=function(){recOn=false;mic.textContent='🎤 語音輸入';};
+        rec.start();recOn=true;mic.textContent='⏹ 停止錄音';
+      }catch(e){toast('此瀏覽器不支援語音輸入');}
+    };
+  }
   var selCat='', selInc='';
   function catsOf(k){return k==='income'?incCats:expCats;}
   function renderCats(k){
@@ -459,7 +562,10 @@ function openQuickAdd(type){
     if(nt&&ns.indexOf(nt)<0){ns.unshift(nt);l.notes=ns.slice(0,8);}
     lsSet(key,JSON.stringify(l));
   }
-  function close(){if(mask.parentNode)mask.parentNode.removeChild(mask);}
+  function close(){
+    try{if(recOn&&rec)rec.stop();}catch(e){}
+    if(mask.parentNode)mask.parentNode.removeChild(mask);
+  }
   mask.addEventListener('click',function(e){if(e.target===mask||e.target.hasAttribute('data-x'))close();});
   box.querySelector('#jqSave').onclick=function(){
     var text=ta.value.trim(),v=parseFloat(amt.value);
@@ -795,6 +901,35 @@ initInstall();
 
 J.search={open:openSearch,entries:entries,locate:locate,clear:clearHits};
 J.quick={open:openQuickAdd};
+/* 統一新增入口：分享頁、快速新增、PWA 捷徑都走這裡，日後加 app 只改一處。
+ * kind: todo | note | expense | income | bookmark
+ * 回傳 {ok,msg}（投入 jless:data 事件讓首頁即時更新） */
+J.add=function(kind,data){
+  data=data||{};var ok=false,msg='';
+  try{
+    if(kind==='todo'){addTodo(data.title||data.text||'',data.content||'');ok=true;msg='已加入待辦';}
+    else if(kind==='note'){addNote(data.body||data.text||'',data.title||'');ok=true;msg='已加入筆記';}
+    else if(kind==='expense'||kind==='income'){
+      ok=addExpense(+data.amount||0,data.catId||'',data.note||'',kind);msg=ok?'已記一筆':'請先在記帳建立分類';
+    }
+    else if(kind==='bookmark'){
+      var raw=lsGet('bookmark_mgr_v1'),db=null;try{db=JSON.parse(raw);}catch(e){}
+      if(!db||!Array.isArray(db.bookmarks))db={bookmarks:[],cats:[],groups:[]};
+      var u=String(data.url||'').trim();
+      if(!/^https?:\/\//i.test(u))u='https://'+u;
+      try{
+        var x=new URL(u);u=/^https?:$/.test(x.protocol)?x.href:'';
+      }catch(e){u='';}
+      if(u&&!db.bookmarks.some(function(b){return b&&b.url===u;})){
+        db.bookmarks.push({id:uid('b'),url:u,title:String(data.title||'').slice(0,80)||u,tags:[],cats:[],desc:'',img:'',pinned:false,seq:-Date.now(),added:Date.now()});
+        ok=lsSet('bookmark_mgr_v1',JSON.stringify(db));msg=ok?'已加入書籤':'儲存失敗';
+      }else msg=u?'網址已存在':'網址無效';
+    }
+    else msg='未知的類型';
+  }catch(e){msg='新增失敗';}
+  if(ok){try{window.dispatchEvent(new CustomEvent('jless:data',{detail:{type:kind||'add'}}));}catch(e){}}
+  return {ok:ok,msg:msg};
+};
 J.undo=function(msg,fn){toast(msg,'復原',fn);};
 /* 通用刪除 Undo：keys 可為字串或字串陣列，先記住各 key 的整份快照，回復時一併還原
  * 用法：J.undoDelete(['jless_member_v1','jless_quickbook_v1'],'會員：X','已刪除',fn)
@@ -817,7 +952,7 @@ J.trash={snapshot:snapshot,open:openTrash,list:tlist};
 J.notify={enable:enable,schedule:schedule,cancel:function(id){nsave(nlist().filter(function(x){return x.id!==id;}));},check:check,list:nlist};
 J.badge={set:setBadge};
 J.book={add:voucherBook,remove:voucherUnbook,autoOn:autoBookOn,setAuto:setAutoBook};
-J.util={esc:esc,dateStr:dateStr,today:todayISO,uid:uid,toast:toast};
+J.util={esc:esc,dateStr:dateStr,today:todayISO,uid:uid,toast:toast,readSafe:readSafe,lsSet:lsSet,lsGet:lsGet};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',autoLocate);
 else autoLocate();
 })();

@@ -6,6 +6,13 @@
   --ink:#3b2530; --ink2:#5f4b55; --muted:#967f89;
   --accent:#c23b6a; --accent2:#a8305c; --accent-soft:#fdeaf2; --accent-line:#f4c9da;
   --fs:1;
+  /* 語意狀態色：淺色／深色各有一組，元件一律引用變數 */
+  --red:#d9534f; --red-bg:#fdecea; --red-line:#f6c9c4;
+  --green:#2e8f7e; --green-bg:#e3f3f1; --green-line:#bfe6e1;
+  --orange:#b45309; --orange-bg:#fdf0dd; --orange-line:#f3d9a8;
+  --teal:#0f766e;
+  --header-a:rgba(255,250,243,.96); --header-b:rgba(255,250,243,.86);
+  --nav-a:rgba(255,250,243,0); --nav-b:rgba(255,250,243,.96);
 }
 :root[data-theme="rose"]   {--accent:#c23b6a;--accent2:#a8305c;--accent-soft:#fdeaf2;--accent-line:#f4c9da}
 :root[data-theme="blue"]   {--accent:#2563eb;--accent2:#1d4ed8;--accent-soft:#e8efff;--accent-line:#cdddff}
@@ -48,6 +55,8 @@ body{
   --orange:#dd9d55; --orange-bg:#33261a; --orange-line:#4d3a24;
   --red:#e5867a; --red-bg:#38201f; --red-line:#54302c;
   --blue:#7f9fd8;
+  --header-a:rgba(23,17,20,.96); --header-b:rgba(23,17,20,.86);
+  --nav-a:rgba(23,17,20,0); --nav-b:rgba(23,17,20,.96);
   color-scheme:dark;
 }
 :root[data-mode="dark"][data-theme="rose"]  {--accent:#e06a94;--accent2:#c23b6a;--accent-soft:#3d2030;--accent-line:#5d3346}

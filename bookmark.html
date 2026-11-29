@@ -1584,7 +1584,7 @@ function applySharedSkin(){
   r.setProperty('--accent-line', t.line);
   const f = SKIN_FONTS[(typeof sk.fkey==='number') ? sk.fkey : 1];
   r.setProperty('--fs', String(f == null ? 1 : f));
-  r.setAttribute('data-theme', sk.theme || 'rose');
+  document.documentElement.setAttribute('data-theme', sk.theme || 'rose');
 }
 function renderAppearance(){
   const skin = getSkin();

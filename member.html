@@ -406,7 +406,10 @@ textarea.inp{resize:vertical;min-height:64px}
     </div>
     <div class="field">
       <label>卡號／條碼（可選）</label>
-      <input class="inp" id="mCardNo" maxlength="40" inputmode="numeric" placeholder="例如：88231 0000 1234">
+      <div style="display:flex;gap:8px;align-items:center">
+        <input class="inp" id="mCardNo" maxlength="40" inputmode="numeric" placeholder="例如：88231 0000 1234" style="flex:1;min-width:0">
+        <button type="button" id="scanCardBtn" onclick="scanCardNo()" style="display:none;flex:0 0 auto;min-height:42px;padding:0 12px;border:1px solid var(--accent-line);background:var(--accent-soft);color:var(--accent);border-radius:11px;font-size:12.5px;font-weight:700;cursor:pointer">📷 掃碼</button>
+      </div>
     </div>
     <div class="field">
       <label>備註（可選）</label>
@@ -1046,6 +1049,40 @@ function shrinkImage(file,maxEdge,cb){
   };
   reader.onerror=function(){toast('無法讀取檔案');};
   reader.readAsDataURL(file);
+}
+/* 掃碼輸入卡號：用瀏覽器原生 BarcodeDetector，不須外部程式庫、不upload影像。
+   支援 Chrome/Edge 新版；不支援時按鈕自動隱藏。 */
+var scanStream=null,scanRAF=0;
+function scanSupported(){return !!(window.BarcodeDetector&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);}
+function closeScanner(){
+  if(scanRAF)cancelAnimationFrame(scanRAF);scanRAF=0;
+  if(scanStream){scanStream.getTracks().forEach(function(t){try{t.stop();}catch(e){}});scanStream=null;}
+  var v=document.getElementById('scanVideo');if(v&&v.parentNode)v.parentNode.removeChild(v);
+}
+function scanCardNo(){
+  if(!scanSupported()){toast('此瀏覽器不支援掃碼，請手動輸入');return;}
+  toast('正在開啟相機…請將條碼對準鏡頭');
+  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false}).then(function(stream){
+    scanStream=stream;
+    var v=document.getElementById('scanVideo');
+    if(!v){v=document.createElement('video');v.id='scanVideo';
+      v.style.cssText='position:fixed;left:50%;top:12%;transform:translateX(-50%);width:86%;max-width:420px;z-index:999;border-radius:14px;border:2px solid var(--accent);background:#000';
+      v.setAttribute('playsinline','');v.autoplay=true;document.body.appendChild(v);
+      v.onclick=function(){closeScanner();};}
+    v.srcObject=stream;v.play();
+    var detector=new BarcodeDetector({formats:['code_128','code_39','ean_13','ean_8','upc_a','qr_code']});
+    function tick(){
+      if(!scanStream)return;
+      detector.detect(v).then(function(codes){
+        if(codes&&codes.length){
+          var val=String(codes[0].rawValue||'').trim();
+          if(val){document.getElementById('mCardNo').value=val.slice(0,40);closeScanner();toast('已讀取卡號');return;}
+        }
+        scanRAF=requestAnimationFrame(tick);
+      }).catch(function(){scanRAF=requestAnimationFrame(tick);});
+    }
+    tick();
+  }).catch(function(){toast('無法開啟相機，請手動輸入卡號');});
 }
 function saveMember(){
   var name=document.getElementById('mName').value.trim();
@@ -1824,6 +1861,8 @@ renderMembers();
 scheduleNotices();
 var lyBtn=document.getElementById('lyBtn');
 if(lyBtn)lyBtn.classList.toggle('on',S.cfg.layout!=='card');
+var scanBtn=document.getElementById('scanCardBtn');
+if(scanBtn&&scanSupported())scanBtn.style.display='inline-flex';
 </script>
 </body>
 </html>
