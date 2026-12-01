@@ -369,6 +369,13 @@ function soonCount(){
   return n;
 }
 function renderTasks(){
+  /* 滑動手勢只提示一次，不打擾日常使用 */
+  try{
+    if(!localStorage.getItem('jless_swipe_hint_v1')){
+      localStorage.setItem('jless_swipe_hint_v1','1');
+      setTimeout(function(){if(window.JLess&&JLess.util)JLess.util.toast('小提示：右滑任務可完成，左滑可刪除');},900);
+    }
+  }catch(e){}
   var box=document.getElementById('tasks');box.innerHTML='';var l=curListObj();
   if(view==='completed'){
     var ca=(l.completed||[]).slice().sort(function(a,b){return (b.completedAt||0)-(a.completedAt||0);});
@@ -398,6 +405,12 @@ function taskEl(t,archived){
     (t.content?'<div class="ct">'+esc(t.content)+'</div>':'')+due+tags+atts+'</div>'+
     '<div class="op">'+(archived?'':'<div class="lv-grip" title="拖動排序">⋮⋮</div>')+
     '<div class="x" onclick="delTask(\''+t.id+'\')">✕</div></div>';
+  /* 手機滑動：右滑完成／還原，左滑刪除（與拖拽排序、垂直捲動共存） */
+  if(window.JLess&&JLess.swipe){
+    JLess.swipe.attach(d,archived
+      ? {right:function(){restoreTask(t.id);}}
+      : {left:function(){delTask(t.id);},right:function(){toggleDone(t.id);}});
+  }
   return d;
 }
 function nextDue(due,repeat){

@@ -59,7 +59,7 @@
       <li>手機用檔案管理器（如 Solid Explorer）連到該共用資料夾。</li>
       <li>匯出的 JSON 放進去，電腦端再從該資料夾匯入。</li>
     </ol>
-    <div class="warn"><b>限制：</b>瀏覽器不能直接讀寫 SMB 共用資料夾，必須透過檔案管理器「搬运」檔案。這本是優點——你的資料不會經第三方伺服器。</div>
+    <div class="warn"><b>限制：</b>瀏覽器不能直接讀寫 SMB 共用資料夾，必須透過檔案管理器「搬運」檔案。這本是優點——你的資料不會經第三方伺服器。</div>
   </div>
 
   <div class="card">
@@ -71,7 +71,30 @@
   <div class="card">
     <h2><span class="n">4</span>區域網路 WebDAV / 自建中繼 <span class="tag t-adv">進階</span></h2>
     <p>若你架得來源站（如 NAS 開啟 WebDAV），可寫一層自動化：備份檔固定放同一網址，兩端都用 <code>fetch</code> 上傳／下載。</p>
-    <div class="warn"><b>現況：</b>瀏覽器有同源政策（CORS），一般 WebDAV 不允許網頁直接讀寫；除非該服務明確開放 CORS，否则此方法會失敗。因此本工具目前<b>不內建</b> WebDAV 同步，避免給你一個不可用的開關。</div>
+    <div class="warn"><b>現況：</b>瀏覽器有同源政策（CORS），一般 WebDAV 不允許網頁直接讀寫；除非該服務明確開放 CORS，否則此方法會失敗。因此本工具目前<b>不內建</b> WebDAV 同步，避免給你一個不可用的開關。</div>
+  </div>
+
+  <div class="card">
+    <h2><span class="n">5</span>桌面小工具與鎖屏捷徑</h2>
+    <p>把工具「新增至主畫面」後，可用以下方式更快開啟常用功能：</p>
+    <ul>
+      <li><b>Android：</b>長按主畫面空白處 → 小工具 → 找「JLess」，可放 1×1 開啟捷徑；部分 Launcher 支援把 PWA 捷徑放進資料夾。</li>
+      <li><b>iOS：</b>長按主畫面的 JLess 圖示 →「快速動作」，可直接使用「記一筆／新增待辦／搜尋」（來自 App 的 shortcuts 設定）。</li>
+      <li><b>鎖屏：</b>Android 可把圖示加入鎖屏快捷方式；iOS 可透過「快捷指令」加入控制中心。</li>
+    </ul>
+    <div class="warn"><b>限制：</b>小工具是「靜態捷徑」，不會即時顯示餘額或支出數字——那樣需要背景存取資料，與本工具「不背景執行」的原則衝突。捷徑點下去仍是本機畫面。</div>
+  </div>
+
+  <div class="card">
+    <h2><span class="n">6</span>高頻應用與合法 API 政策 <span class="tag t-easy">已更新</span></h2>
+    <p>為提升高頻場景的實用性，工具<b>允許在裝置上直接呼叫公開、合法的 API</b>，但<b>不自建任何後台伺服器</b>，也不會把個人資料傳出去。</p>
+    <ul>
+      <li><b>匯率換算</b>：可接 ECB／Frankfurter 等免金鑰公開匯率（<code>api.frankfurter.app</code>）；失敗自動降級為「自訂匯率」，離線仍可用。</li>
+      <li><b>天氣提示</b>：Open-Meteo（免金鑰、不需帳號、不帶個人資料）。</li>
+      <li><b>條碼／商品資訊</b>：Open Food Facts（只傳條碼本身，不傳個人筆記或卡號）。</li>
+      <li><b>翻譯</b>：可選公開翻譯服務；敏感文字預設不傳，需使用者明確授權。</li>
+    </ul>
+    <div class="warn"><b>使用原則：</b>只在使用者「主動點擊更新」時呼叫；不背景輪詢、不帶入卡號／金額／筆記內容；結果只快取在本機且可隨時清除；API 失效時必須降級到手動輸入，功能不可因此消失。</div>
   </div>
 
   <div class="card">

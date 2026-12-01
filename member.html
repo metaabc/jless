@@ -1059,6 +1059,24 @@ function closeScanner(){
   if(scanStream){scanStream.getTracks().forEach(function(t){try{t.stop();}catch(e){}});scanStream=null;}
   var v=document.getElementById('scanVideo');if(v&&v.parentNode)v.parentNode.removeChild(v);
 }
+/* 卡號預設遮蔽，只在持有人點一下時顯示，降低旁人窺看風險 */
+var revealedCards={};
+function maskCardNo(s){
+  s=String(s||'');
+  return s.length<=4?s:'••••'+s.slice(-4);
+}
+function toggleCardNo(e,id){
+  if(e&&e.stopPropagation)e.stopPropagation();
+  var m=memberById(id);if(!m||!m.cardNo)return;
+  var span=null;
+  try{
+    var all=document.querySelectorAll('[data-cardno]');
+    for(var i=0;i<all.length;i++)if(all[i].getAttribute('data-cardno')===id){span=all[i];break;}
+  }catch(err){}
+  if(!span)return;
+  revealedCards[id]=!revealedCards[id];
+  span.textContent=revealedCards[id]?m.cardNo:maskCardNo(m.cardNo);
+}
 function scanCardNo(){
   if(!scanSupported()){toast('此瀏覽器不支援掃碼，請手動輸入');return;}
   toast('正在開啟相機…請將條碼對準鏡頭');
@@ -1162,7 +1180,7 @@ function renderDetail(){
       '</div>'+
       '<div class="dinfo"><h4>'+esc(m.name)+'</h4>'+
         '<div class="dr">📍 '+esc(regionName(m.regionId))+(m.note?' · '+esc(m.note):'')+'</div>'+
-        (m.cardNo?'<div class="dr" style="margin-top:3px">🔢 '+esc(m.cardNo)+'</div>':'')+
+        (m.cardNo?'<div class="dr" style="margin-top:3px;cursor:pointer" onclick="toggleCardNo(event,\''+m.id+'\')" title="點一下顯示／隱藏完整卡號">🔢 <span data-cardno="'+m.id+'">'+esc(maskCardNo(m.cardNo))+'</span></div>':'')+
       '</div>'+
       '<button class="iconbtn" onclick="shareMember(\''+m.id+'\')" title="分享會員卡">↗</button>'+
       '<button class="iconbtn" onclick="closeDetail();openMemberEdit(\''+m.id+'\')" title="編輯">✎</button>'+

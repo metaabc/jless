@@ -1,13 +1,17 @@
-/* JLess 共用基礎模組 v2：全域搜尋、快速新增、回收桶、本機提醒、離線快取、返回鍵
+/* JLess 共用基礎模組 v3：全域搜尋、快速新增、回收桶、本機提醒、離線快取、返回鍵
  * 完全本機；file:// 下自動降級（不註冊 SW、不顯示通知）。
  * API:
  *   JLess.search.open()
- *   JLess.quick.open(type)                 // type: todo | note | expense
- *   JLess.undo(msg, fn)                    // 5 秒復原
+ *   JLess.quick.open(type)                 // type: todo | note | expense | income
+ *   JLess.undo(msg, fn)                    // 10 秒復原（手機誤觸較多）
  *   JLess.trash.snapshot(key,label)
  *   JLess.trash.open()
  *   JLess.notify.enable() / schedule(id,ts,title,body) / check()
  *   JLess.badge.set(n)
+ *   JLess.draft(key, fields)               // 輸入草稿自動保存（sessionStorage）
+ *   JLess.swipe.attach(el, opts)           // 左／右滑手勢（滑動閾值 64px）
+ *   JLess.rev.bump()                       // 跨標籤資料版本戳
+ *   JLess.addAsync(kind, data)             // 含 IndexedDB 的非同步新增（voucher）
  */
 (function(){
 'use strict';
@@ -82,8 +86,94 @@ function toast(msg,action,fn){
   toastTimer=setTimeout(function(){
     t.style.opacity='0';t.style.transform='translateX(-50%) translateY(8px)';
     setTimeout(function(){if(t.parentNode)t.parentNode.removeChild(t);},220);
-  },action?5200:2000);
+  },action?10000:2600);
 }
+
+/* ---------- 輸入草稿：手機瀏覽器回收分頁後可還原未送出的輸入 ----------
+ * 用法：var d=JLess.draft('quick',['jqText','jqAmt']); 成功儲存後 d.clear()。
+ * 草稿只放 sessionStorage，關掉分頁即消失，不會進備份、不會上傳。 */
+function draft(key,fields){
+  var ids=(Array.isArray(fields)?fields:[]).filter(function(x){return typeof x==='string';});
+  var sk='jless_draft_'+key,timer=null;
+  function read(){
+    var o=null;try{o=JSON.parse(sessionStorage.getItem(sk)||'null');}catch(e){}
+    if(!o||typeof o!=='object')return;
+    ids.forEach(function(id){
+      var el=document.getElementById(id);if(!el||o[id]==null)return;
+      try{el.type==='checkbox'?el.checked=!!o[id]:el.value=String(o[id]);}catch(e){}
+    });
+  }
+  function save(){
+    var o={};
+    ids.forEach(function(id){
+      var el=document.getElementById(id);if(!el)return;
+      o[id]=el.type==='checkbox'?el.checked:el.value;
+    });
+    try{sessionStorage.setItem(sk,JSON.stringify(o));}catch(e){}
+  }
+  function queue(){if(timer)clearTimeout(timer);timer=setTimeout(save,350);}
+  ids.forEach(function(id){
+    var el=document.getElementById(id);if(!el)return;
+    el.addEventListener('input',queue);el.addEventListener('change',queue);
+  });
+  read();
+  return {save:save,clear:function(){try{sessionStorage.removeItem(sk);}catch(e){}}};
+}
+
+/* ---------- 滑動手勢：左滑／右滑，不影響垂直捲動與拖拽排序 ----------
+ * 用法：JLess.swipe.attach(el,{left:fn,right:fn,threshold:64}); */
+function swipe(el,opts){
+  if(!el)return;
+  opts=opts||{};var th=opts.threshold||64;
+  var sx=0,sy=0,st=0,active=false,locked=false;
+  el.addEventListener('touchstart',function(e){
+    if(e.touches.length!==1)return;
+    /* 從拖拽把手開始的手勢交給排序邏輯，不當作滑動 */
+    if(e.target&&e.target.closest&&e.target.closest('.lv-grip,.grip'))return;
+    sx=e.touches[0].clientX;sy=e.touches[0].clientY;st=Date.now();active=true;locked=false;
+  },{passive:true});
+  el.addEventListener('touchmove',function(e){
+    if(!active||!e.touches.length)return;
+    var dx=e.touches[0].clientX-sx,dy=e.touches[0].clientY-sy;
+    if(Math.abs(dx)>Math.abs(dy)*1.4&&Math.abs(dx)>14){
+      locked=true;el.style.transition='none';
+      el.style.transform='translateX('+Math.max(-112,Math.min(112,dx))+'px)';
+      el.style.opacity=String(Math.max(.5,1-Math.abs(dx)/240));
+    }else if(Math.abs(dy)>16){active=false;el.style.transform='';el.style.opacity='';}
+  },{passive:true});
+  function end(e){
+    if(!active)return;active=false;
+    var dx=(e.changedTouches&&e.changedTouches[0]?e.changedTouches[0].clientX:sx)-sx;
+    el.style.transition='transform .18s,opacity .18s';el.style.transform='';el.style.opacity='';
+    if(!locked||Math.abs(dx)<th||Date.now()-st>1500)return;
+    var fn=dx<0?opts.left:opts.right;
+    if(typeof fn!=='function')return;
+    /* 防止滑動同時觸發底下的 click（例如打開詳情） */
+    el.setAttribute('data-swipe-lock','1');
+    setTimeout(function(){el.removeAttribute('data-swipe-lock');},400);
+    try{fn();}catch(e){}
+  }
+  el.addEventListener('touchend',end,{passive:true});
+  el.addEventListener('touchcancel',end,{passive:true});
+  el.addEventListener('click',function(e){
+    if(el.getAttribute('data-swipe-lock')==='1'){
+      e.preventDefault();e.stopPropagation();el.removeAttribute('data-swipe-lock');
+    }
+  },true);
+}
+
+/* ---------- 跨分頁版本戳：其他分頁改了資料就提示重新載入 ---------- */
+var RKEY='jless_rev_v1',lastRevNotice=0;
+function bump(){try{lsSet(RKEY,JSON.stringify({id:uid('tab'),ts:Date.now()}));}catch(e){}}
+window.addEventListener('storage',function(e){
+  if(!e||!e.key||e.key===RKEY)return;
+  if(!/^(jless_|habit_checkin|bookmark_mgr|coupon_book|tgq_)/.test(e.key))return;
+  if(document.visibilityState!=='visible')return;
+  var now=Date.now();if(now-lastRevNotice<9000)return;
+  lastRevNotice=now;
+  try{lsSet(RKEY,JSON.stringify({id:uid('tab'),ts:now}));}catch(err){}
+  toast('另一個分頁已修改資料','重新載入',function(){location.reload();});
+});
 
 /* ---------- 回收桶：以整個 app key 快照支援還原 ---------- */
 var TKEY='jless_trash_v1', TMAX=40;
@@ -129,17 +219,27 @@ function unionArr(cur,inc){
   });
   return out;
 }
+function unionObj(cur,inc){
+  var out={},k;
+  for(k in cur)if(Object.prototype.hasOwnProperty.call(cur,k))out[k]=cur[k];
+  for(k in inc)if(Object.prototype.hasOwnProperty.call(inc,k)&&!(k in out))out[k]=inc[k];
+  return out;
+}
 function mergeRestore(snapVal,curVal){
-  var s,j;try{s=JSON.parse(snapVal);}catch(e){return null;}
+  var s;try{s=JSON.parse(snapVal);}catch(e){return null;}
   var c;try{c=JSON.parse(curVal);}catch(e){return null;}
   if(!s||!c)return null;
   if(Array.isArray(s)&&Array.isArray(c))return JSON.stringify(unionArr(c,s));
   if(!Array.isArray(s)&&!Array.isArray(c)&&typeof s==='object'&&typeof c==='object'){
     var added=0;
     Object.keys(s).forEach(function(k){
-      if(k==='logs'||k==='history'||k==='done'||k==='completed'||k==='checked')return;
       if(Array.isArray(s[k])&&Array.isArray(c[k])){
         var before=c[k].length;c[k]=unionArr(c[k],s[k]);if(c[k].length>before)added++;
+      }else if(s[k]&&typeof s[k]==='object'&&c[k]&&typeof c[k]==='object'&&!Array.isArray(s[k])&&!Array.isArray(c[k])){
+        /* 打卡／完成紀錄多為 {id:timestamp} 或 {date:true}：以並集補回本地缺的鍵 */
+        var n=Object.keys(c[k]).length;
+        c[k]=unionObj(c[k],s[k]);
+        if(Object.keys(c[k]).length>n)added++;
       }else if(c[k]==null&&s[k]!=null){c[k]=s[k];added++;}
     });
     return added?JSON.stringify(c):null;
@@ -157,7 +257,7 @@ function openTrash(){
   var h='<div style="display:flex;align-items:center;margin-bottom:12px"><b style="font-size:15px;color:var(--ink,#3b2530)">回收桶</b>'+
     '<button data-x style="margin-left:auto;width:32px;height:32px;border-radius:9px;border:1px solid var(--line,#f0e2d8);background:var(--panel,#fff);cursor:pointer">✕</button></div>'+
     '<p style="font-size:12px;color:var(--muted,#967f89);margin:0 0 12px;line-height:1.7">只保留最近 '+TMAX+' 筆（並依容量自動淘汰）。<br>'+
-    '「合併還原」只加回目前沒有的項目，<b style="color:var(--ink2,#5b4750)">不會還原打卡紀錄、已完成／已使用狀態</b>（logs／done／completed 等）；'+
+    '「合併還原」以並集補回目前沒有的項目，<b style="color:var(--ink2,#5b4750)">打卡與完成紀錄也會補回缺少的鍵，但不會覆寫現有狀態</b>；'+
     '「取代」才會完整覆蓋該應用目前資料，請謹慎使用。</p>';
   if(!a.length)h+='<p style="font-size:13px;color:var(--muted,#967f89);text-align:center;padding:24px 0">回收桶是空的</p>';
   a.forEach(function(x){
@@ -409,6 +509,17 @@ document.addEventListener('keydown',function(e){
 
 /* ---------- 快速新增 ---------- */
 var APP_FILES={'index.html':1,'todo.html':1,'note.html':1,'quickbook.html':1,'habit.html':1,'member.html':1,'consume.html':1,'voucher.html':1,'album.html':1,'bookmark.html':1,'metric.html':1,'timer.html':1,'calc.html':1,'excel.html':1,'ocr.html':1,'leave.html':1,'absence.html':1,'wealth.html':1,'remember.html':1};
+/* 最近使用：任何入口開啟 app 都記錄，首頁以「🕘 最近」動態置頂 */
+var RECENT_KEY='jless_recent_apps_v1',RECENT_MAX=6;
+function markAppVisit(){
+  var f=fileOf();
+  if(f==='index.html'||!APP_FILES[f])return;
+  var a=[];try{a=JSON.parse(lsGet(RECENT_KEY)||'[]');}catch(e){}
+  if(!Array.isArray(a))a=[];
+  a=a.filter(function(x){return x!==f;});a.unshift(f);
+  lsSet(RECENT_KEY,JSON.stringify(a.slice(0,RECENT_MAX)));
+}
+markAppVisit();
 function parseTodo(s){
   var title=String(s||'').trim(),due='',time='',tags=[];
   var tm=title.match(/(\d{1,2})[:：點](\d{1,2})?/);
@@ -462,6 +573,7 @@ function addExpense(amount,catId,note,type){
 }
 function openQuickAdd(type){
   if(document.getElementById('jQuick'))return;
+  var dq=null;
   var curFile=fileOf();
   var tab=type==='note'?'note':(type==='expense'?'expense':(type==='income'?'income':'todo'));
   var mask=document.createElement('div');mask.id='jQuick';
@@ -562,8 +674,9 @@ function openQuickAdd(type){
     if(nt&&ns.indexOf(nt)<0){ns.unshift(nt);l.notes=ns.slice(0,8);}
     lsSet(key,JSON.stringify(l));
   }
-  function close(){
+  function close(clearDraft){
     try{if(recOn&&rec)rec.stop();}catch(e){}
+    if(clearDraft&&dq)dq.clear();
     if(mask.parentNode)mask.parentNode.removeChild(mask);
   }
   mask.addEventListener('click',function(e){if(e.target===mask||e.target.hasAttribute('data-x'))close();});
@@ -573,7 +686,7 @@ function openQuickAdd(type){
       var isInc=tab==='income';
       if(!isFinite(v)||v<=0){toast('請輸入金額');amt.focus();return;}
       if(curFile==='quickbook.html'&&typeof window.openSheet==='function'){
-        close();
+        close(true);
         /* quickbook 的 openSheet(catId) 只收分類 id，收入型別用 setType 切換（若頁面有提供） */
         try{if(isInc&&typeof window.switchType==='function')window.switchType('income');}catch(e){}
         window.openSheet();
@@ -587,7 +700,7 @@ function openQuickAdd(type){
       if(!text){toast('請輸入內容');ta.focus();return;}
       /* 在待辦頁就用原生編輯器，避免與頁面記憶體狀態衝突 */
       if(curFile==='todo.html'&&typeof window.openEditor==='function'){
-        close();window.openEditor();
+        close(true);window.openEditor();
         setTimeout(function(){
           var el=document.getElementById('eTitle');
           if(el){el.value=text;el.dispatchEvent(new Event('input',{bubbles:true}));el.focus();}
@@ -598,7 +711,7 @@ function openQuickAdd(type){
     }else{
       if(!text){toast('請輸入內容');ta.focus();return;}
       if(curFile==='note.html'&&typeof window.openEditor==='function'){
-        close();window.openEditor();
+        close(true);window.openEditor();
         setTimeout(function(){
           var el=document.getElementById('eBody');
           if(el){el.value=text;el.dispatchEvent(new Event('input',{bubbles:true}));el.focus();}
@@ -608,7 +721,7 @@ function openQuickAdd(type){
       addNote(text);toast('已加入筆記');
     }
     try{window.dispatchEvent(new CustomEvent('jless:data',{detail:{type:tab}}));}catch(e){}
-    close();
+    close(true);
   };
   /* Enter / Ctrl+Enter 儲存、Esc 關閉 */
   function keySave(e){
@@ -621,6 +734,8 @@ function openQuickAdd(type){
   box.addEventListener('keydown',keySave);
   mask.addEventListener('keydown',function(e){if(e.key==='Escape'){e.preventDefault();close();}});
   setTab(tab);
+  /* 在 setTab 之後讀回草稿，避免「上次金額」預設值覆蓋未送出的輸入 */
+  dq=draft('quick',['jqText','jqAmt','jqNote']);
 }
 function mountQuickAdd(){
   var cur=fileOf();
@@ -708,21 +823,50 @@ function setBadge(n){
 var NKEY='jless_notify_v1';
 function nlist(){try{var a=JSON.parse(lsGet(NKEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
 function nsave(a){lsSet(NKEY,JSON.stringify(a));}
+function canTrigger(){
+  return !!(/^https?:$/.test(location.protocol)&&'serviceWorker' in navigator&&
+    'Notification' in window&&typeof window.TimestampTrigger!=='undefined');
+}
 function enable(){
   if(!('Notification' in window))return Promise.resolve(false);
-  return Notification.requestPermission();
+  var p=Notification.requestPermission();
+  return p.then(function(r){
+    if(r==='granted'&&!canTrigger())toast('本機檔案模式：通知僅在頁面開啟時生效');
+    return r;
+  });
+}
+function registerTrigger(id,ts,title,body){
+  if(!canTrigger()||Notification.permission!=='granted')return;
+  try{
+    navigator.serviceWorker.ready.then(function(reg){
+      return reg.showNotification(title,{body:body||'',tag:'jless-'+id,
+        showTrigger:new TimestampTrigger(ts),data:{id:id,url:location.pathname||'index.html'}});
+    }).catch(function(){});
+  }catch(e){}
 }
 function schedule(id,ts,title,body){
   if(!ts||ts<=Date.now())return;
   var a=nlist().filter(function(x){return x.id!==id;});
   a.push({id:id,ts:ts,title:title,body:body||'',done:false});nsave(a);
+  registerTrigger(id,ts,title,body);
+}
+function cancel(id){
+  nsave(nlist().filter(function(x){return x.id!==id;}));
+  if('serviceWorker' in navigator){
+    try{navigator.serviceWorker.ready.then(function(reg){
+      reg.getNotifications({tag:'jless-'+id}).then(function(ns){ns.forEach(function(n){n.close();});}).catch(function(){});
+    }).catch(function(){});}catch(e){}
+  }
 }
 function check(){
   var a=nlist(),now=Date.now(),fired=false;
   a.forEach(function(x){
     if(!x.done&&x.ts<=now){
       x.done=true;fired=true;
-      try{if('Notification' in window&&Notification.permission==='granted')new Notification(x.title,{body:x.body});}catch(e){}
+      /* 有定時通知時不再重複發；只有降級模式才靠頁面輪詢 */
+      if(!canTrigger()&&'Notification' in window&&Notification.permission==='granted'){
+        try{new Notification(x.title,{body:x.body,tag:'jless-'+x.id});}catch(e){}
+      }
       try{console.info('[JLess 提醒] '+x.title+'：'+x.body);}catch(e){}
     }
   });
@@ -901,6 +1045,9 @@ initInstall();
 
 J.search={open:openSearch,entries:entries,locate:locate,clear:clearHits};
 J.quick={open:openQuickAdd};
+J.draft=draft;
+J.swipe={attach:swipe};
+J.rev={bump:bump};
 /* 統一新增入口：分享頁、快速新增、PWA 捷徑都走這裡，日後加 app 只改一處。
  * kind: todo | note | expense | income | bookmark
  * 回傳 {ok,msg}（投入 jless:data 事件讓首頁即時更新） */
@@ -930,6 +1077,41 @@ J.add=function(kind,data){
   if(ok){try{window.dispatchEvent(new CustomEvent('jless:data',{detail:{type:kind||'add'}}));}catch(e){}}
   return {ok:ok,msg:msg};
 };
+/* 團購券在 IndexedDB，需非同步寫入；分享頁的「存為券」走這裡 */
+function idbAddVoucher(data){
+  if(!window.indexedDB)return Promise.resolve({ok:false,msg:'此瀏覽器不支援團購券'});
+  return new Promise(function(res){
+    try{
+      var req=indexedDB.open('tgq_db',1);
+      req.onupgradeneeded=function(){
+        var db=req.result;
+        if(!db.objectStoreNames.contains('vouchers'))db.createObjectStore('vouchers',{keyPath:'id'});
+      };
+      req.onerror=function(){res({ok:false,msg:'無法開啟團購券資料庫'});};
+      req.onsuccess=function(){
+        var db=req.result;
+        try{
+          var tx=db.transaction('vouchers','readwrite');
+          var v={id:uid('v'),name:String(data.title||data.text||'分享的券').slice(0,120),
+            expiry:String(data.expiry||''),expiryDefault:!data.expiry,img:'',
+            decoded:String(data.note||data.body||''),status:'active',createdAt:Date.now(),usedAt:0};
+          tx.objectStore('vouchers').put(v);
+          tx.oncomplete=function(){res({ok:true,msg:'已加入團購券'});};
+          tx.onerror=function(){res({ok:false,msg:'寫入團購券失敗'});};
+        }catch(e){res({ok:false,msg:'寫入團購券失敗'});}
+      };
+    }catch(e){res({ok:false,msg:'寫入團購券失敗'});}
+  });
+}
+J.addAsync=function(kind,data){
+  if(kind==='voucher'){
+    return idbAddVoucher(data||{}).then(function(r){
+      if(r.ok)try{window.dispatchEvent(new CustomEvent('jless:data',{detail:{type:'voucher'}}));}catch(e){}
+      return r;
+    });
+  }
+  return Promise.resolve(J.add(kind,data));
+};
 J.undo=function(msg,fn){toast(msg,'復原',fn);};
 /* 通用刪除 Undo：keys 可為字串或字串陣列，先記住各 key 的整份快照，回復時一併還原
  * 用法：J.undoDelete(['jless_member_v1','jless_quickbook_v1'],'會員：X','已刪除',fn)
@@ -949,7 +1131,7 @@ J.undoDelete=function(keys,label,msg,after){
   return true;
 };
 J.trash={snapshot:snapshot,open:openTrash,list:tlist};
-J.notify={enable:enable,schedule:schedule,cancel:function(id){nsave(nlist().filter(function(x){return x.id!==id;}));},check:check,list:nlist};
+J.notify={enable:enable,schedule:schedule,cancel:cancel,check:check,list:nlist,canTrigger:canTrigger};
 J.badge={set:setBadge};
 J.book={add:voucherBook,remove:voucherUnbook,autoOn:autoBookOn,setAuto:setAutoBook};
 J.util={esc:esc,dateStr:dateStr,today:todayISO,uid:uid,toast:toast,readSafe:readSafe,lsSet:lsSet,lsGet:lsGet};

@@ -42,6 +42,8 @@
     <div class="btns">
       <button onclick="saveAs('note')">📝 存為筆記</button>
       <button onclick="saveAs('todo')">✅ 存為待辦</button>
+      <button onclick="saveAs('expense')">💰 記一筆支出</button>
+      <button onclick="saveAs('voucher')">🎟️ 存為團購券</button>
       <button class="primary" onclick="saveAs('bookmark')">🔖 存為書籤</button>
     </div>
   </div>
@@ -64,14 +66,18 @@ function toast(m){
   t.style.cssText='position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 30px);transform:translateX(-50%);background:rgba(50,32,42,.95);color:#fff;padding:10px 16px;border-radius:12px;font-size:13px;z-index:99';
   document.body.appendChild(t);setTimeout(function(){if(t.parentNode)t.parentNode.removeChild(t);},1800);
 }
+var shareDraft=null;
 var q=new URLSearchParams(location.search);
 var title=(q.get('title')||'').trim();
 var text=(q.get('text')||'').trim();
 var url=(q.get('url')||'').trim();
 if(!text&&url)text=url;
-if(!text&&!title){/* 手動開啟，留空 */}else{
+/* 先還原草稿，再由分享參數覆蓋；分享內容優先，避免舊草稿蓋掉剛分享的內容 */
+if(window.JLess&&JLess.draft)shareDraft=JLess.draft('share',['sTitle','sText']);
+if(text||title){
   document.getElementById('sTitle').value=title||(text.split('\n')[0]||'').slice(0,80);
   document.getElementById('sText').value=(text+(url&&text.indexOf(url)<0?'\n'+url:'')).trim();
+  if(shareDraft)shareDraft.clear();
 }
 function validUrl(u){
   u=String(u||'').trim();
@@ -98,14 +104,28 @@ function saveAs(kind){
   }else if(kind==='todo'){
     data={title:(t||body.split('\n')[0]||'分享的任務').slice(0,100),content:body};
     file='todo.html';
+  }else if(kind==='expense'){
+    var all=(t+' '+body).trim();
+    var m=all.match(/(?:^|[^\d.])(\d{1,6}(?:\.\d{1,2})?)/);
+    if(!m||parseFloat(m[1])<=0){toast('請在內容輸入金額，例如：午餐 $58');return;}
+    data={amount:parseFloat(m[1]),note:all.replace(m[0],' ').replace(/\s+/g,' ').trim().slice(0,60)||'分享支出'};
+    file='quickbook.html';
+  }else if(kind==='voucher'){
+    var raw=(t+' '+body).trim();
+    var em=raw.match(/(\d{4}[-/]\d{1,2}[-/]\d{1,2})/);
+    data={title:t||raw.split('\n')[0].slice(0,60),body:body,expiry:em?em[1].replace(/\//g,'-'):''};
+    file='voucher.html';
   }else{
     data={title:t||'分享的筆記',body:body};
     file='note.html';
   }
-  var r=JLess.add(kind,data);
-  if(!r.ok){toast(r.msg||'儲存失敗');return;}
-  title=t||(kind==='bookmark'?(data.title||'書籤'):(kind==='todo'?'新任務':'分享的筆記'));
-  done(r.msg,title,file);
+  var p=(kind==='voucher'&&JLess.addAsync)?JLess.addAsync(kind,data):Promise.resolve(JLess.add(kind,data));
+  p.then(function(r){
+    if(!r.ok){toast(r.msg||'儲存失敗');return;}
+    if(shareDraft)shareDraft.clear();
+    var shown=t||(kind==='bookmark'?(data.title||'書籤'):(kind==='todo'?'新任務':(kind==='expense'?(data.note||'支出'):(kind==='voucher'?(data.title||'團購券'):'分享的筆記'))));
+    done(r.msg,shown,file);
+  }).catch(function(){toast('儲存失敗');});
 }
 function done(title,what,file){
   document.getElementById('form').style.display='none';

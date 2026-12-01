@@ -1,11 +1,12 @@
-/* JLess 安全模組 v1：PIN 鎖（取代明文萬用密碼）+ 備份檔加密
+/* JLess 安全模組 v2：PIN 鎖（取代明文萬用密碼、錯誤鎖定）+ 備份檔加密
  * 完全本機，僅用瀏覽器原生 Web Crypto；file:// 下 subtly 不可用時自動降級。
  *
  * API:
  *   JLessSecure.available()                       -> bool（crypto.subtle 是否可用）
  *   JLessSecure.hasPin()                          -> bool
  *   JLessSecure.setPin(pin)                       -> Promise<bool>
- *   JLessSecure.verify(pin)                       -> Promise<bool>（含舊 smart 遷移）
+ *   JLessSecure.verify(pin)                       -> Promise<bool|'migrate'|'locked'>
+ *   JLessSecure.lockState()                       -> {locked,wait,fails}
  *   JLessSecure.clearPin()
  *   JLessSecure.encrypt(plainText, password)      -> Promise<string|null>（JLESSENC1:...）
  *   JLessSecure.decrypt(payload, password)        -> Promise<string|null>
@@ -20,6 +21,7 @@
 'use strict';
 var J=window.JLessSecure=window.JLessSecure||{};
 var PK='jless_adv_pin_v1';           // {salt,hash,iter,migrated}
+var LK='jless_adv_lock_v1';          // {fails,until}：連續錯誤鎖定，防止手機被拿走暴力試
 var MAGIC='JLESSENC1';
 var ITER=150000;
 
@@ -60,18 +62,37 @@ function setPin(pin){
     return lsSet(PK,JSON.stringify({salt:saltB64,hash:h,iter:ITER,wk:0}));
   });
 }
+function lockState(){
+  var o={};try{o=JSON.parse(lsGet(LK)||'{}')||{};}catch(e){}
+  var until=+o.until||0,now=Date.now();
+  return {locked:until>now,wait:until>now?Math.ceil((until-now)/1000):0,fails:+o.fails||0};
+}
+function failPin(){
+  var n=lockState().fails+1;
+  lsSet(LK,JSON.stringify({fails:n,until:n>=5?Date.now()+30000:0}));
+}
+function okPin(){try{localStorage.removeItem(LK);}catch(e){}}
 function verify(pin){
   pin=String(pin||'');
+  if(lockState().locked)return Promise.resolve('locked');
   var p=pinState();
   /* 舊版萬用密碼遷移：尚未設 PIN 時，smart 可通過但立即要求改 pin（由 UI 處理） */
   if(!p){
     if(pin==='smart')return Promise.resolve('migrate');
-    return Promise.resolve(false);
+    failPin();return Promise.resolve(false);
   }
-  if(p.wk){return Promise.resolve(pin.length===+String(p.hash).split('-')[1]&&pin.charCodeAt(0)===+String(p.hash).split('-')[2]);}
-  return digest(pin,p.salt,p.iter||ITER).then(function(h){return !!h&&h===p.hash;});
+  if(p.wk){
+    var good=(pin.length===+String(p.hash).split('-')[1]&&pin.charCodeAt(0)===+String(p.hash).split('-')[2]);
+    if(good)okPin();else failPin();
+    return Promise.resolve(good);
+  }
+  return digest(pin,p.salt,p.iter||ITER).then(function(h){
+    var good=!!h&&h===p.hash;
+    if(good)okPin();else failPin();
+    return good;
+  });
 }
-function clearPin(){try{localStorage.removeItem(PK);}catch(e){}}
+function clearPin(){try{localStorage.removeItem(PK);}catch(e){}okPin();}
 
 function deriveKey(password,saltB,iter){
   return sub().importKey('raw',bytes(String(password)),'PBKDF2',false,['deriveKey']).then(function(base){
@@ -105,5 +126,6 @@ function decrypt(payload,password){
 }
 
 J.available=available;J.hasPin=hasPin;J.setPin=setPin;J.verify=verify;J.clearPin=clearPin;
+J.lockState=lockState;J.resetLock=okPin;
 J.encrypt=encrypt;J.decrypt=decrypt;J.isEncrypted=isEncrypted;
 })();

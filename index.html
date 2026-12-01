@@ -315,6 +315,7 @@
     <!-- Home -->
     <section class="view active" id="view-home">
       <div class="chips" id="chips"></div>
+      <div class="chips" id="recentBox" style="margin-top:2px"></div>
       <div id="focusBox"></div>
       <div id="walletBox"></div>
       <div id="digestBox"></div>
@@ -685,13 +686,13 @@ function homeCardHTML(a){
   const grip = `<span class="grip" title="拖動排序" aria-label="拖動排序">⋮⋮</span>`;
   const pd = `onpointerdown="if(window.homeSorting)startDrag(event,'${a.file}')"`;
   if(layout === 'list'){
-    return `<a class="card list" href="${a.file}" target="_blank" rel="noopener" onclick="if(window.homeSorting){event.preventDefault();return false;}" ${pd} data-f="${a.file}">
+    return `<a class="card list" href="${a.file}" target="_blank" rel="noopener" onclick="markFromHome();if(window.homeSorting){event.preventDefault();return false;}" ${pd} data-f="${a.file}">
       <div class="ic">${a.icon}</div>
       <div class="txt"><div class="nm">${a.name}</div><div class="xarea">${appExtra(a.file)}</div></div>
       ${grip}
     </a>`;
   }
-  return `<a class="card" href="${a.file}" target="_blank" rel="noopener" onclick="if(window.homeSorting){event.preventDefault();return false;}" ${pd} data-f="${a.file}">
+  return `<a class="card" href="${a.file}" target="_blank" rel="noopener" onclick="markFromHome();if(window.homeSorting){event.preventDefault();return false;}" ${pd} data-f="${a.file}">
     <div class="ic">${a.icon}</div>
     <div class="nm">${a.name}</div>
     <div class="xarea">${appExtra(a.file)}</div>
@@ -734,6 +735,20 @@ function renderChips(){
   el.innerHTML = list.map(a =>
     '<a class="chip" href="'+a.file+'" rel="noopener" onclick="markFromHome()"><span class="ci">'+a.icon+'</span>'+a.name+'</a>'
   ).join('');
+}
+/* 最近使用：由共用模組記錄，首頁動態置頂，減少小屏捲動 */
+function renderRecent(){
+  const el=document.getElementById('recentBox');if(!el)return;
+  let files=[];try{files=JSON.parse(localStorage.getItem('jless_recent_apps_v1')||'[]');}catch(e){}
+  files=(Array.isArray(files)?files:[])
+    .filter(f=>state.some(a=>a.file===f&&isVisible(a))).slice(0,6);
+  if(!files.length){el.style.display='none';el.innerHTML='';return;}
+  el.style.display='flex';
+  el.innerHTML='<span style="flex:0 0 auto;display:inline-flex;align-items:center;font-size:11px;color:var(--muted);padding-right:3px;white-space:nowrap">🕘 最近</span>'+
+    files.map(f=>{
+      const a=state.filter(x=>x.file===f)[0];
+      return '<a class="chip" href="'+f+'" rel="noopener" onclick="markFromHome()"><span class="ci">'+a.icon+'</span>'+a.name+'</a>';
+    }).join('');
 }
 /* ===== 今日頁：可勾完成、快速新增、跨應用摘要 ===== */
 function pad2(n){return (n<10?'0':'')+n;}
@@ -1089,6 +1104,7 @@ function renderHome(){
     emptyHTML('首頁尚未顯示任何卡片。<br>請到「設定」開啟「首頁卡片」。');
   renderBookmarks();
   renderChips();
+  renderRecent();
 }
 function renderAll(){
   document.getElementById('allGrid').innerHTML = state.filter(isVisible).map(cardHTML).join('');
@@ -1338,6 +1354,42 @@ function finishImport(ok,msg){
   lbToast(msg+'，重整中…');
   setTimeout(function(){ location.reload(); }, 700);
 }
+/* 加密備份密碼：自訂彈窗取代原生 prompt，並可切換顯示 */
+var bkPwdResolve=null;
+function askBkPwd(errMsg){
+  var m=document.getElementById('pwdModal');if(!m)return Promise.resolve(null);
+  m.style.display='flex';
+  var i=document.getElementById('bkPwdIn'),e=document.getElementById('bkPwdErr');
+  i.value='';i.type='password';
+  document.getElementById('bkPwdEye').textContent='👁';
+  if(errMsg){e.textContent=errMsg;e.style.display='block';}else{e.style.display='none';}
+  setTimeout(function(){i.focus();},60);
+  return new Promise(function(r){bkPwdResolve=r;});
+}
+function closeBkPwdModal(v){
+  var m=document.getElementById('pwdModal');if(m)m.style.display='none';
+  if(bkPwdResolve){var r=bkPwdResolve;bkPwdResolve=null;r(v);}
+}
+function toggleBkPwd(){
+  var i=document.getElementById('bkPwdIn'),b=document.getElementById('bkPwdEye');
+  var show=i.type==='password';
+  i.type=show?'text':'password';
+  b.textContent=show?'🙈':'👁';
+}
+function submitBkPwd(){
+  var v=document.getElementById('bkPwdIn').value.trim();
+  if(!v){var e=document.getElementById('bkPwdErr');e.textContent='請輸入密碼';e.style.display='block';return;}
+  closeBkPwdModal(v);
+}
+function importEncryptedFile(f,pwd,opts,times){
+  JLessBackup.importEncrypted(f,pwd,opts,function(ok,msg){
+    if(ok){finishImport(ok,msg);return;}
+    if((times||1)>=3){finishImport(false,'密碼錯誤次數過多，請確認備份密碼');return;}
+    askBkPwd(msg||'密碼錯誤，請重試').then(function(p){
+      if(p!==null)importEncryptedFile(f,p,opts,(times||1)+1);
+    });
+  });
+}
 function onAllFile(ev){
   var f=ev.target.files&&ev.target.files[0]; ev.target.value='';
   if(!f) return;
@@ -1347,9 +1399,10 @@ function onAllFile(ev){
     var isEnc=false;
     try{isEnc=!!JLessBackup.detectEncrypted(String(reader.result||''));}catch(e){}
     if(isEnc){
-      var pwd=prompt('這是加密備份檔，請輸入備份密碼：');
-      if(pwd===null)return;
-      JLessBackup.importEncrypted(f,pwd,{mode:importMode,includeMedia:media},finishImport);
+      askBkPwd().then(function(pwd){
+        if(pwd===null)return;
+        importEncryptedFile(f,pwd,{mode:importMode,includeMedia:media},1);
+      });
     }else{
       JLessBackup.importFull(f,{mode:importMode,includeMedia:media},finishImport);
     }
@@ -1357,7 +1410,7 @@ function onAllFile(ev){
   reader.onerror=function(){alert('讀取檔案失敗');};
   reader.readAsText(f);
 }
-let advSwitchEl = null, advMode = 'unlock'; /* unlock | migrate | setup | change */
+let advSwitchEl = null, advMode = 'unlock'; /* unlock | migrate | setup | verify-change | change */
 const SEC = window.JLessSecure;
 function toggleAdv(val, el){
   if(val){
@@ -1374,8 +1427,8 @@ function unlockedPinAvailable(){ return !!(SEC && SEC.hasPin()); }
 function setupPin(){
   if(!SEC||!SEC.available()){ lbToast('此瀏覽器不支援加密 PIN'); return; }
   if(!SEC.hasPin()){ openAdvModal('setup'); return; }
-  /* 已有 PIN：先驗證舊 PIN，通過後進入變更 */
-  openAdvModal('change');
+  /* 已有 PIN：必須先通過舊 PIN 驗證才能變更，避免他人直接改鎖 */
+  openAdvModal('verify-change');
 }
 function openAdvModal(mode){
   advMode = mode || 'unlock';
@@ -1386,9 +1439,22 @@ function openAdvModal(mode){
   i2.style.display = (advMode==='setup'||advMode==='migrate'||advMode==='change') ? 'block' : 'none';
   if(advMode==='setup') sub.textContent='首次設定 PIN（至少 4 位），僅存於本機';
   else if(advMode==='migrate') sub.textContent='舊版萬用密碼已停用 · 請設定新的 PIN（至少 4 位）';
+  else if(advMode==='verify-change') sub.textContent='請輸入目前 PIN 以驗證（連續 5 次錯誤將鎖定 30 秒）';
   else if(advMode==='change') sub.textContent='輸入新 PIN（至少 4 位）';
-  else sub.textContent='請輸入 PIN 以解鎖進階功能';
+  else sub.textContent='請輸入 PIN 以解鎖進階功能（連續 5 次錯誤將鎖定 30 秒）';
+  advCooldown();
   setTimeout(()=>i.focus(), 60);
+}
+function advLocked(){
+  var s=SEC&&SEC.lockState?SEC.lockState():{wait:30};
+  advFail('錯誤次數過多，請 '+s.wait+' 秒後再試');
+  advCooldown();
+}
+function advCooldown(){
+  const b=document.getElementById('advOk');if(!b||!SEC||!SEC.lockState)return;
+  const s=SEC.lockState();
+  if(s.locked){b.disabled=true;b.textContent=s.wait+' 秒後重試';setTimeout(advCooldown,1000);}
+  else{b.disabled=false;b.textContent='確定';}
 }
 function advCancel(){
   document.getElementById('advModal').style.display = 'none';
@@ -1420,11 +1486,15 @@ function advSubmit(){
     SEC.setPin(pin).then(function(ok){ if(!ok){advFail('設定失敗');return;} advUnlockedNow(); });
     return;
   }
-  /* unlock */
   SEC.verify(pin).then(function(r){
-    if(r===true){ advUnlockedNow(); return; }
+    if(r===true){
+      if(advMode==='verify-change'){ openAdvModal('change'); return; }
+      advUnlockedNow(); return;
+    }
     if(r==='migrate'){ openAdvModal('migrate'); return; }
+    if(r==='locked'){ advLocked(); return; }
     advFail('PIN 錯誤，請重試');
+    advCooldown();
   });
 }
 
@@ -1461,7 +1531,22 @@ window.addEventListener('storage',function(e){
     <div class="adv-err" id="advErr" style="display:none">PIN 錯誤，請重試</div>
     <div class="adv-btns">
       <button class="adv-cancel" type="button" onclick="advCancel()">取消</button>
-      <button class="adv-ok" type="button" onclick="advSubmit()">確定</button>
+      <button class="adv-ok" id="advOk" type="button" onclick="advSubmit()">確定</button>
+    </div>
+  </div>
+</div>
+<div id="pwdModal" style="display:none;position:fixed;inset:0;z-index:620;background:rgba(30,16,24,.52);align-items:center;justify-content:center;padding:20px">
+  <div style="width:100%;max-width:360px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px">
+    <b style="font-size:15px;color:var(--ink)">加密備份檔</b>
+    <div style="font-size:12px;color:var(--muted);margin:6px 0 12px">請輸入匯出時設定的備份密碼。密碼只在本機運算，不會傳出。</div>
+    <div style="position:relative">
+      <input id="bkPwdIn" type="password" placeholder="備份密碼" autocomplete="off" onkeydown="if(event.key==='Enter')submitBkPwd()" style="width:100%;box-sizing:border-box;min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:11px;padding:10px 52px 10px 12px;font-size:14px;outline:none">
+      <button type="button" id="bkPwdEye" onclick="toggleBkPwd()" aria-label="顯示密碼" style="position:absolute;right:5px;top:5px;width:36px;height:34px;border:none;background:transparent;color:var(--muted);font-size:17px;cursor:pointer">👁</button>
+    </div>
+    <div id="bkPwdErr" style="display:none;color:var(--red);font-size:12px;margin-top:7px">密碼錯誤，請重試</div>
+    <div style="display:flex;gap:10px;margin-top:15px">
+      <button type="button" onclick="closeBkPwdModal(null)" style="flex:1;min-height:42px;border:1px solid var(--line);background:var(--panel);color:var(--ink2);border-radius:11px;font-weight:700;cursor:pointer">取消</button>
+      <button type="button" onclick="submitBkPwd()" style="flex:1;min-height:42px;border:none;background:var(--accent);color:#fff;border-radius:11px;font-weight:700;cursor:pointer">確定</button>
     </div>
   </div>
 </div>
