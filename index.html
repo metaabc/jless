@@ -4,8 +4,9 @@
 <meta charset="UTF-8">
 <!-- 縱深防護：阻斷外嵌物件／base 標籤注入／表單劫持；inline 腳本是此本的架構所需故保留 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#fffaf3">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fffaf3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171114" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>JLess小助手 — 免安裝本機工具箱｜待辦・記帳・筆記・習慣追蹤</title>
@@ -48,7 +49,7 @@
   body{
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
     background:
-      radial-gradient(120% 60% at 50% -10%, #fdeef4 0%, rgba(253,238,244,0) 60%),
+      radial-gradient(120% 58% at 50% -12%, var(--accent-soft) 0%, rgba(255,255,255,0) 62%),
       var(--bg);
     color:var(--ink);
     min-height:100vh;
@@ -81,23 +82,24 @@
   .brand h1{font-size:calc(16px * var(--fs));margin:0;font-weight:700;letter-spacing:.3px;white-space:nowrap}
   .brand .sub{font-size:11px;color:var(--muted);margin-top:1px;white-space:nowrap}
   .gear{
-    flex:0 0 auto;width:38px;height:38px;border-radius:12px;border:1px solid var(--line);
+    flex:0 0 auto;width:40px;height:40px;border-radius:var(--r-sm);border:1px solid var(--line);
     background:var(--panel);display:flex;align-items:center;justify-content:center;
-    font-size:18px;cursor:pointer;color:var(--ink2);box-shadow:var(--shadow-sm);
-    transition:transform .12s ease, background .12s ease;
+    cursor:pointer;color:var(--ink2);box-shadow:var(--e1);position:relative;
+    transition:transform var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
   }
+  .gear svg{width:20px;height:20px}
   .gear:active{transform:scale(.94);background:var(--line2)}
   .gear.spin{animation:spin .5s ease}
   @keyframes spin{to{transform:rotate(90deg)}}
 
   /* ===== Views ===== */
-  main{padding:16px}
-  .view{display:none;animation:fade .22s ease}
-  .view.active{display:block}
-  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-  .sec-title{display:flex;align-items:center;justify-content:space-between;margin:2px 4px 12px}
-  .sec-title h2{font-size:calc(15px * var(--fs));margin:0;font-weight:700}
-  .sec-title .hint{font-size:calc(11px * var(--fs));color:var(--muted)}
+  main{padding:16px 16px 8px}
+  .view{display:none}
+  .view.active{display:block;animation:fade var(--dur-2) var(--ease)}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .sec-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:20px 2px 10px}
+  .sec-title h2{font-size:calc(15px * var(--fs));margin:0;font-weight:600;letter-spacing:-.01em}
+  .sec-title .hint{font-size:calc(11px * var(--fs));color:var(--muted);font-weight:400}
 
   /* ===== Card grid ===== */
   .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
@@ -105,24 +107,28 @@
   @media (min-width:680px){.grid{grid-template-columns:repeat(4,1fr)}}
   @media (max-width:360px){.grid{gap:10px}}
   .card{
-    position:relative;display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;row-gap:6px;
-    background:var(--panel);border:1px solid var(--line);border-radius:18px;
-    padding:14px;box-shadow:var(--shadow);text-decoration:none;color:inherit;
-    transition:transform .12s ease, box-shadow .12s ease;
-    overflow:hidden;min-height:84px;user-select:none;-webkit-user-select:none;
+    position:relative;display:grid;grid-template-columns:40px minmax(0,1fr);grid-template-rows:auto auto;
+    column-gap:10px;row-gap:6px;align-items:center;
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);
+    padding:14px;box-shadow:var(--e1);text-decoration:none;color:inherit;
+    transition:transform var(--dur-1) var(--ease), box-shadow var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
+    min-height:78px;user-select:none;-webkit-user-select:none;
   }
-  .card:active{transform:translateY(2px) scale(.985);box-shadow:var(--shadow-sm)}
-  .card::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;
-    background:linear-gradient(90deg,var(--accent),#e0729a)}
-  .card .ic{width:44px;height:44px;border-radius:13px;display:flex;align-items:center;
-    justify-content:center;font-size:calc(23px * var(--fs));background:var(--accent-soft);border:1px solid var(--accent-line);flex:0 0 auto}
-  .card .nm{font-size:calc(15px * var(--fs));font-weight:700;line-height:1.3;flex:1 1 auto;min-width:48px;align-self:center}
-  .card .ds{font-size:calc(12px * var(--fs));color:var(--ink2);line-height:1.55;flex:1}
-  .card .tag{display:inline-flex;align-self:flex-start;font-size:calc(10.5px * var(--fs));font-weight:600;
-    color:var(--teal);background:var(--green-bg);border-radius:999px;padding:2px 8px;flex:1 1 100%}
-  .card .soon{display:inline-flex;align-self:flex-start;font-size:calc(10.5px * var(--fs));font-weight:700;
-    color:var(--red);background:var(--red-bg);border-radius:999px;padding:2px 8px;flex:1 1 100%}
-  .card .xarea{display:flex;flex-wrap:wrap;align-items:center;flex:1 1 100%;min-height:20px;row-gap:6px}
+  .card:active{transform:scale(.985);box-shadow:none;border-color:var(--accent-line)}
+  .card .ic{grid-column:1;grid-row:1;width:40px;height:40px;border-radius:var(--r-sm);display:flex;
+    align-items:center;justify-content:center;background:var(--accent-soft);border:1px solid var(--accent-line);
+    color:var(--accent);flex:0 0 auto}
+  .card .ic svg{width:21px;height:21px}
+  .card .ic.emoji{font-size:calc(21px * var(--fs))}
+  .card .nm{grid-column:2;grid-row:1;font-size:calc(14.5px * var(--fs));font-weight:600;line-height:1.25;
+    letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card .ds{font-size:calc(12px * var(--fs));color:var(--ink2);line-height:1.5}
+  .card .tag,.card .soon{display:inline-block;max-width:100%;font-size:calc(10.5px * var(--fs));font-weight:500;
+    color:var(--ink2);background:var(--line2);border-radius:var(--r-pill);padding:2px 8px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card .soon{color:var(--red);background:var(--red-bg)}
+  .card .xarea{grid-column:1/-1;grid-row:2;display:flex;align-items:center;gap:var(--sp-1);min-width:0;overflow:hidden}
+  .card .xarea:empty{display:none}
   .card .go{position:absolute;right:12px;bottom:12px;font-size:calc(13px * var(--fs));color:var(--accent);opacity:.55}
   .card.list .txt{flex:1 1 auto;min-width:0}
   .grip{position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:8px;
@@ -135,21 +141,89 @@
   .card.dragging{opacity:.55;box-shadow:0 10px 30px rgba(120,60,80,.25);transform:scale(1.02);z-index:5}
 
   .empty{text-align:center;color:var(--muted);padding:48px 20px;font-size:calc(13px * var(--fs));line-height:1.8}
-  .empty .big{font-size:calc(34px * var(--fs));margin-bottom:8px}
+  .empty .big{font-size:calc(34px * var(--fs));margin-bottom:8px;color:var(--muted);opacity:.55}
+  .empty .big svg{width:30px;height:30px}
 
   /* ===== 常用快捷列（首頁上方，無標題） ===== */
-  .chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .chips{display:flex;gap:var(--sp-2);overflow-x:auto;padding:2px 2px 10px;-webkit-overflow-scrolling:touch;scrollbar-width:none;
+    -webkit-mask-image:linear-gradient(90deg,#000 94%,transparent 100%);mask-image:linear-gradient(90deg,#000 94%,transparent 100%)}
   .chips::-webkit-scrollbar{display:none}
-  .chip{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:8px 13px 8px 9px;text-decoration:none;color:var(--ink);box-shadow:var(--shadow-sm);font-size:calc(13px * var(--fs));font-weight:600;white-space:nowrap}
-  .chip:active{background:var(--line2)}
-  .chip .ci{width:26px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:calc(15px * var(--fs));background:var(--accent-soft);border:1px solid var(--accent-line)}
+  .chip{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;background:var(--panel);border:1px solid var(--line);
+    border-radius:var(--r-pill);padding:0 14px 0 8px;min-height:40px;text-decoration:none;color:var(--ink);
+    box-shadow:var(--e1);font-size:calc(13px * var(--fs));font-weight:500;white-space:nowrap;
+    transition:transform var(--dur-1) var(--ease)}
+  .chip:active{transform:scale(.96);background:var(--line2)}
+  .chip .ci{width:26px;height:26px;border-radius:var(--r-xs);display:flex;align-items:center;justify-content:center;
+    background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);font-size:calc(14px * var(--fs))}
+  .chip .ci svg{width:15px;height:15px}
+  .chip.ghost{color:var(--muted);box-shadow:none;border-style:dashed}
+
+  /* ===== 今日卡（首屏唯一主卡） ===== */
+  .hero{margin:2px 0 0;padding:16px;background:var(--panel);border:1px solid var(--line);
+    border-radius:var(--r-lg);box-shadow:var(--e2);position:relative;overflow:hidden}
+  .hero-top{display:flex;align-items:flex-start;gap:12px}
+  .hero-date{font-size:calc(11px * var(--fs));color:var(--muted);letter-spacing:.02em}
+  .hero-title{font-size:calc(19px * var(--fs));font-weight:600;letter-spacing:-.02em;margin-top:2px;line-height:1.3}
+  .hero-sub{font-size:calc(12px * var(--fs));color:var(--ink2);margin-top:3px}
+  .hero-ring{flex:0 0 auto;margin-left:auto;position:relative;width:46px;height:46px}
+  .hero-ring svg{transform:rotate(-90deg)}
+  .hero-ring .rt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-size:calc(11px * var(--fs));font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink)}
+  .hero-pills{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-top:12px;padding-bottom:2px}
+  .hero-pills::-webkit-scrollbar{display:none}
+  .hp{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;
+    border:1px solid var(--line);background:var(--bg);color:var(--ink2);border-radius:var(--r-pill);
+    font-size:calc(12px * var(--fs));font-weight:500;cursor:pointer;white-space:nowrap;
+    transition:background var(--dur-1) var(--ease),color var(--dur-1) var(--ease)}
+  .hp .dot{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--line);display:flex;
+    align-items:center;justify-content:center;font-size:10px;color:transparent;flex:0 0 auto}
+  .hp.on{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent)}
+  .hp.on .dot{background:var(--accent);border-color:var(--accent);color:#fff}
+  .hero-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line2)}
+  .hero-row:first-of-type{margin-top:8px}
+  .hero-row .tick{width:26px;height:26px;border-radius:50%;border:1.5px solid var(--line);background:transparent;
+    color:var(--muted);opacity:.6;flex:0 0 auto;cursor:pointer;display:flex;align-items:center;justify-content:center;
+    padding:0;font-size:12px;line-height:1}
+  .hero-row .tick:active{background:var(--accent);border-color:var(--accent);color:#fff}
+  .hero-row .tx{flex:1;min-width:0;font-size:calc(13px * var(--fs));font-weight:500;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hero-row .mt{flex:0 0 auto;font-size:calc(11px * var(--fs));color:var(--muted)}
+  .hero-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px}
+  .hs{text-decoration:none;color:inherit;background:var(--bg);border:1px solid var(--line2);border-radius:var(--r-sm);
+    padding:8px 9px;min-width:0;transition:border-color var(--dur-1) var(--ease)}
+  .hs:active{border-color:var(--accent-line)}
+  .hs .k{font-size:calc(10px * var(--fs));color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hs .v{font-size:calc(15px * var(--fs));font-weight:600;letter-spacing:-.01em;margin-top:1px;
+    font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hs .v small{font-size:calc(10px * var(--fs));font-weight:500;color:var(--muted);margin-left:2px}
+  .hero-acts{display:flex;gap:8px;margin-top:12px}
+  .hero-acts button{flex:1;min-height:44px;border-radius:var(--r-sm);font-size:calc(13px * var(--fs));
+    font-weight:600;cursor:pointer;transition:transform var(--dur-1) var(--ease)}
+  .hero-acts button:active{transform:scale(.97)}
+  .ha-main{border:1px solid var(--accent);background:var(--accent);color:#fff}
+  .ha-ghost{border:1px solid var(--line);background:var(--panel);color:var(--ink2)}
+  .hero-note{display:flex;align-items:center;gap:6px;margin-top:10px;padding-top:9px;border-top:1px solid var(--line2);
+    font-size:calc(11px * var(--fs));color:var(--orange);background:none;border-left:none;border-right:none;border-bottom:none;
+    width:100%;text-align:left;cursor:pointer;min-height:28px}
+  .hero-note .ar{margin-left:auto;color:var(--muted)}
+  /* 週回顧 */
+  .review{margin:0 0 10px;padding:14px 16px;border-radius:var(--r-lg);border:1px solid var(--accent-line);
+    background:var(--accent-soft);position:relative}
+  .review h3{margin:0;font-size:calc(13px * var(--fs));font-weight:600;color:var(--accent)}
+  .review .g{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+  .review .g div{text-align:center}
+  .review .g b{display:block;font-size:calc(16px * var(--fs));font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+  .review .g span{font-size:calc(10px * var(--fs));color:var(--ink2)}
+  .review .x{position:absolute;top:6px;right:6px;width:32px;height:32px;border:none;background:none;
+    color:var(--muted);font-size:16px;cursor:pointer}
 
   /* ===== Settings ===== */
   .set-list{display:flex;flex-direction:column;gap:10px}
   .set-row{display:flex;align-items:center;gap:12px;background:var(--panel);
     border:1px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:var(--shadow-sm)}
-  .set-row .ic{width:40px;height:40px;border-radius:11px;flex:0 0 auto;display:flex;
-    align-items:center;justify-content:center;font-size:20px;background:var(--accent-soft);border:1px solid var(--accent-line)}
+  .set-row .ic{width:40px;height:40px;border-radius:var(--r-sm);flex:0 0 auto;display:flex;
+    align-items:center;justify-content:center;font-size:20px;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent)}
+  .set-row .ic svg{width:20px;height:20px}
   .set-row .meta{flex:1;min-width:0}
   .set-row .nm{font-size:calc(14px * var(--fs));font-weight:700}
   .set-row .ds{font-size:calc(11px * var(--fs));color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -193,23 +267,47 @@
     background:linear-gradient(180deg, var(--nav-a), var(--nav-b) 30%);
     padding:8px 10px calc(env(safe-area-inset-bottom) + 8px);
   }
-  .tabbar{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:18px;
-    box-shadow:var(--shadow);padding:6px;gap:4px}
-  .tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 2px;min-height:50px;
-    border-radius:13px;cursor:pointer;color:var(--muted);font-size:calc(10.5px * var(--fs));font-weight:600;
-    position:relative;transition:background .15s ease,color .15s ease;user-select:none;-webkit-user-select:none}
-  .tab .ti{font-size:calc(19px * var(--fs));line-height:1}
+  .tabbar{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);
+    box-shadow:var(--e2);padding:6px;gap:2px}
+  .tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:7px 2px;
+    min-height:52px;border-radius:var(--r-md);cursor:pointer;color:var(--muted);
+    font-size:calc(10px * var(--fs));font-weight:500;
+    position:relative;transition:background var(--dur-1) var(--ease),color var(--dur-1) var(--ease);
+    user-select:none;-webkit-user-select:none}
+  .tab .ti{display:flex;align-items:center;justify-content:center;height:22px;line-height:1;font-size:calc(18px * var(--fs))}
+  .tab .ti svg{width:22px;height:22px}
   .tab.active{color:var(--accent);background:var(--accent-soft)}
   .tab .badge{position:absolute;top:2px;right:calc(50% - 22px);min-width:16px;height:16px;padding:0 4px;
-    border-radius:999px;background:var(--accent);color:#fff;font-size:calc(9px * var(--fs));font-weight:700;
+    border-radius:var(--r-pill);background:var(--accent);color:#fff;font-size:calc(9px * var(--fs));font-weight:600;
     display:flex;align-items:center;justify-content:center}
-  .tab:active{transform:scale(.95)}
+  .tab:active{transform:scale(.96)}
   .tab.addtab{color:var(--accent)}
-  .tab.addtab .ti{width:38px;height:38px;border-radius:50%;background:var(--accent);color:#fff;
-    display:flex;align-items:center;justify-content:center;font-size:22px;margin-top:-14px;
-    box-shadow:0 5px 14px rgba(120,60,80,.35);padding-bottom:2px}
+  .tab.addtab .ti{width:40px;height:40px;border-radius:50%;background:var(--accent);color:#fff;
+    display:flex;align-items:center;justify-content:center;margin-top:-14px;box-shadow:var(--e2);height:40px}
+  .tab.addtab .ti svg{width:22px;height:22px}
   .tab.addtab span:last-child{font-size:calc(9.5px * var(--fs));margin-top:-1px}
   a:focus-visible,button:focus-visible,.gear:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+  /* ===== 首次啟動引導 ===== */
+  .ob{position:fixed;inset:0;z-index:70;display:none;align-items:flex-end;justify-content:center;
+    background:rgba(30,18,24,.42);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+  .ob.on{display:flex}
+  .ob-box{width:100%;max-width:560px;background:var(--panel);border-radius:24px 24px 0 0;
+    padding:26px 22px calc(env(safe-area-inset-bottom) + 20px);text-align:center;
+    animation:obUp var(--dur-3) var(--ease);border-top:1px solid var(--line)}
+  @keyframes obUp{from{transform:translateY(28px);opacity:0}to{transform:none;opacity:1}}
+  .ob-ic{width:52px;height:52px;border-radius:var(--r-md);background:var(--accent-soft);color:var(--accent);
+    display:flex;align-items:center;justify-content:center;margin:0 auto 14px}
+  .ob-ic svg{width:26px;height:26px}
+  .ob-box h2{margin:0;font-size:calc(18px * var(--fs));font-weight:600;letter-spacing:-.02em}
+  .ob-box p{margin:8px 0 0;font-size:calc(13px * var(--fs));color:var(--ink2);line-height:1.7;min-height:66px}
+  .ob-dots{display:flex;gap:6px;justify-content:center;margin:16px 0}
+  .ob-dots i{width:6px;height:6px;border-radius:50%;background:var(--line);transition:all var(--dur-2) var(--ease)}
+  .ob-dots i.on{width:18px;border-radius:3px;background:var(--accent)}
+  .ob-btns{display:flex;gap:10px}
+  .ob-btns button{flex:1;min-height:46px;border-radius:var(--r-sm);font-size:calc(14px * var(--fs));font-weight:600;cursor:pointer}
+  #obSkip{border:1px solid var(--line);background:var(--panel);color:var(--muted);flex:0 0 32%}
+  #obNext{border:1px solid var(--accent);background:var(--accent);color:#fff}
 
   /* ===== 進階功能密碼彈窗 ===== */
   .adv-modal{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;
@@ -253,13 +351,16 @@
   .fs-btn:active{transform:scale(.97)}
 
   /* ===== 首頁工具列（佈局切換） ===== */
-  .home-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-  .layout-sw{display:inline-flex;background:var(--line2);border-radius:10px;padding:2px;gap:2px}
-  .layout-sw button{border:none;background:transparent;width:32px;height:28px;border-radius:8px;
+  .home-tools{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+  .layout-sw{display:inline-flex;background:var(--line2);border-radius:var(--r-xs);padding:2px;gap:2px;position:relative}
+  .layout-sw button{position:relative;border:none;background:transparent;width:34px;height:30px;border-radius:var(--r-xs);
     font-size:calc(15px * var(--fs));cursor:pointer;color:var(--ink2);display:flex;align-items:center;justify-content:center}
-  .layout-sw button.on{background:var(--panel);color:var(--accent);box-shadow:var(--shadow-sm)}
-  .sort-btn{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:0 12px;height:32px;
-    font-size:calc(13px * var(--fs));font-weight:600;color:var(--ink2);cursor:pointer;user-select:none;-webkit-user-select:none}
+  .layout-sw button::after{content:"";position:absolute;inset:-7px -3px}
+  .layout-sw button.on{background:var(--panel);color:var(--accent);box-shadow:var(--e1)}
+  .sort-btn{position:relative;border:1px solid var(--line);background:var(--panel);border-radius:var(--r-xs);
+    padding:0 10px;height:32px;font-size:calc(12px * var(--fs));font-weight:500;color:var(--ink2);
+    cursor:pointer;user-select:none;-webkit-user-select:none;white-space:nowrap}
+  .sort-btn::after{content:"";position:absolute;inset:-6px -2px}
   .sort-btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
   .sort-btn:active{transform:scale(.97)}
 </style>
@@ -293,6 +394,7 @@
 }
 </script>
 <script src="theme.js"></script>
+<script src="icons.js"></script>
 <script src="jless-secure.js"></script>
 <script src="jless-common.js"></script>
 </head>
@@ -306,8 +408,8 @@
           <h1>小助手</h1>
         </div>
       </div>
-      <div class="gear" title="全域搜尋" onclick="JLess.search.open()">🔍</div>
-      <div class="gear" id="gearBtn" title="設定" onclick="go('settings')">⚙️</div>
+      <div class="gear" title="全域搜尋" aria-label="全域搜尋" onclick="JLess.search.open()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.6"/><path d="M15.6 15.6 20.8 20.8"/></svg></div>
+      <div class="gear" id="gearBtn" title="設定" aria-label="設定" onclick="go('settings')"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.3 12.9a7.6 7.6 0 0 0 0-1.8l2-1.5-2-3.4-2.3 1a7.4 7.4 0 0 0-1.6-.9L15 3.5h-4l-.4 2.8c-.6.2-1.1.5-1.6.9l-2.3-1-2 3.4 2 1.5a7.6 7.6 0 0 0 0 1.8l-2 1.5 2 3.4 2.3-1c.5.4 1 .7 1.6.9l.4 2.8h4l.4-2.8c.6-.2 1.1-.5 1.6-.9l2.3 1 2-3.4z"/><circle cx="12" cy="12" r="3"/></svg></div>
     </div>
   </header>
 
@@ -315,19 +417,18 @@
     <!-- Home -->
     <section class="view active" id="view-home">
       <div class="chips" id="chips"></div>
-      <div class="chips" id="recentBox" style="margin-top:2px"></div>
+      <div id="reviewBox"></div>
       <div id="focusBox"></div>
-      <div id="walletBox"></div>
       <div id="digestBox"></div>
       <div class="sec-title">
         <h2>應用</h2>
         <span class="home-tools">
           <span class="hint" id="homeCount"></span>
           <span class="layout-sw" id="layoutSw">
-            <button type="button" data-l="grid" onclick="setLayout('grid')" aria-label="網格佈局">▦</button>
-            <button type="button" data-l="list" onclick="setLayout('list')" aria-label="列表佈局">☰</button>
+            <button type="button" data-l="grid" onclick="setLayout('grid')" aria-label="網格佈局"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.4" y="3.4" width="7" height="7" rx="2"/><rect x="13.6" y="3.4" width="7" height="7" rx="2"/><rect x="3.4" y="13.6" width="7" height="7" rx="2"/><rect x="13.6" y="13.6" width="7" height="7" rx="2"/></svg></button>
+            <button type="button" data-l="list" onclick="setLayout('list')" aria-label="列表佈局"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.4 6.2h12M8.4 12h12M8.4 17.8h12"/><circle cx="4.4" cy="6.2" r="1.2"/><circle cx="4.4" cy="12" r="1.2"/><circle cx="4.4" cy="17.8" r="1.2"/></svg></button>
           </span>
-          <button type="button" class="sort-btn" id="sortBtn" onclick="toggleSort()">⇅ 排序</button>
+          <button type="button" class="sort-btn" id="sortBtn" onclick="toggleSort()"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.4v15.2M7 19.6l-3.2-3.2M7 19.6l3.2-3.2M17 19.6V4.4M17 4.4l-3.2 3.2M17 4.4l3.2 3.2"/></svg><span id="sortTxt">排序</span></button>
         </span>
       </div>
       <div class="grid" id="homeGrid"></div>
@@ -396,11 +497,11 @@
 
   <nav>
     <div class="tabbar">
-      <div class="tab active" data-view="home" onclick="go('home')"><span class="ti">🏠</span>首頁</div>
-      <div class="tab" data-view="all" onclick="go('all')"><span class="ti">📚</span>全部</div>
-      <div class="tab addtab" role="button" tabindex="0" onclick="JLess.quick.open()"><span class="ti">＋</span><span>新增</span></div>
-      <div class="tab" data-view="fav" onclick="go('fav')"><span class="ti">⭐</span>常用<span class="badge" id="favBadge" style="display:none">0</span></div>
-      <div class="tab" data-view="settings" onclick="go('settings')"><span class="ti">⚙️</span>設定</div>
+      <div class="tab active" data-view="home" onclick="go('home')"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10.6 12 3.5l8.5 7.1V20a1 1 0 0 1-1 1h-4.6v-5.6h-5.8V21H4.5a1 1 0 0 1-1-1z"/></svg></span>首頁</div>
+      <div class="tab" data-view="all" onclick="go('all')"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.2" y="3.2" width="7.2" height="7.2" rx="2.2"/><rect x="13.6" y="3.2" width="7.2" height="7.2" rx="2.2"/><rect x="3.2" y="13.6" width="7.2" height="7.2" rx="2.2"/><rect x="13.6" y="13.6" width="7.2" height="7.2" rx="2.2"/></svg></span>全部</div>
+      <div class="tab addtab" role="button" tabindex="0" aria-label="快速新增" onclick="JLess.quick.open()"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5.2v13.6M5.2 12h13.6"/></svg></span><span>新增</span></div>
+      <div class="tab" data-view="fav" onclick="go('fav')"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6l2.62 5.31 5.86.85-4.24 4.13 1 5.84L12 17.97l-5.24 2.76 1-5.84L3.52 9.76l5.86-.85z"/></svg></span>常用<span class="badge" id="favBadge" style="display:none">0</span></div>
+      <div class="tab" data-view="settings" onclick="go('settings')"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.3 12.9a7.6 7.6 0 0 0 0-1.8l2-1.5-2-3.4-2.3 1a7.4 7.4 0 0 0-1.6-.9L15 3.5h-4l-.4 2.8c-.6.2-1.1.5-1.6.9l-2.3-1-2 3.4 2 1.5a7.6 7.6 0 0 0 0 1.8l-2 1.5 2 3.4 2.3-1c.5.4 1 .7 1.6.9l.4 2.8h4l.4-2.8c.6-.2 1.1-.5 1.6-.9l2.3 1 2-3.4z"/><circle cx="12" cy="12" r="3"/></svg></span>設定</div>
     </div>
   </nav>
 </div>
@@ -409,24 +510,24 @@
 <script>
 /* ===== 資料夾中已有的 HTML 應用清單 ===== */
 const APPS = [
-  {file:'metric.html',    name:'指標',       icon:'📈', desc:'清單·目標值·趨勢',         cat:'工作', home:true,  fav:false},
-  {file:'quickbook.html', name:'記帳',   icon:'🧾', desc:'極簡操作·快速記帳',         cat:'生活', home:true,  fav:true},
-  {file:'consume.html',   name:'消費連環賞', icon:'💰', desc:'簡易記錄消費券使用',       cat:'生活', home:true,  fav:false},
-  {file:'member.html',    name:'會員',     icon:'💳', desc:'商店充值消費·會員卡餘額',   cat:'生活', home:true,  fav:false},
-  {file:'habit.html',     name:'小習慣', icon:'✅', desc:'每日習慣追蹤與統計',         cat:'生活', home:true,  fav:true },
-  {file:'bookmark.html',  name:'書籤',   icon:'🔖', desc:'收藏與整理網址書籤',       cat:'工作', home:true,  fav:false},
-  {file:'todo.html',      name:'待辦',   icon:'✅', desc:'多清單·任務與附件',       cat:'工作', home:true,  fav:true},
-  {file:'remember.html',  name:'記憶卡', icon:'🗂️', desc:'雙面列印與逐張朗誦',       cat:'工作', home:true,  fav:true },
-  {file:'note.html',      name:'筆記',       icon:'📝', desc:'彩色便利貼·清單·圖片',     cat:'工作', home:true,  fav:true},
-  {file:'voucher.html',   name:'團購券',     icon:'🎟️', desc:'管理團購優惠券',           cat:'生活', home:false, fav:false},
-  {file:'calc.html',      name:'計算器',     icon:'🧮', desc:'租金回報率·定期計算',       cat:'工具', home:false, fav:false},
-  {file:'leave.html',     name:'年假',       icon:'🏖️', desc:'年假額度·月曆排休',         cat:'工具', home:false, fav:false},
-  {file:'absence.html',   name:'缺勤',       icon:'🤒', desc:'病假與親屬照料缺勤',       cat:'工具', home:true,  fav:false},
-  {file:'excel.html',     name:'Excel',      icon:'📊', desc:'CSV匯入·篩選統計打標籤',     cat:'工具', home:false, fav:false},
-  {file:'timer.html',     name:'計時',       icon:'⏱️', desc:'計時·倒數·番茄鐘',           cat:'工具', home:false, fav:false},
-  {file:'wealth.html',    name:'財富',   icon:'💎', desc:'美股港股倉位損益',     cat:'工具', home:false, fav:false, adv:true},
-  {file:'ocr.html',       name:'圖文翻譯',   icon:'🌐', desc:'拍照辨識文字並覆蓋譯文',   cat:'生活', home:true,  fav:true,  adv:true },
-  {file:'album.html',     name:'相簿',       icon:'🖼️', desc:'收藏喜愛相片·自動縮圖省空間', cat:'生活', home:true,  fav:false},
+  {file:'metric.html',    name:'指標',       icon:'metric',   desc:'清單·目標值·趨勢',         cat:'工作', home:true,  fav:false},
+  {file:'quickbook.html', name:'記帳',       icon:'book',     desc:'極簡操作·快速記帳',         cat:'生活', home:true,  fav:true},
+  {file:'consume.html',   name:'消費連環賞', icon:'ticket',   desc:'簡易記錄消費券使用',       cat:'生活', home:true,  fav:false},
+  {file:'member.html',    name:'會員',       icon:'card',     desc:'商店充值消費·會員卡餘額',   cat:'生活', home:true,  fav:false},
+  {file:'habit.html',     name:'小習慣',     icon:'habit',    desc:'每日習慣追蹤與統計',         cat:'生活', home:true,  fav:true },
+  {file:'bookmark.html',  name:'書籤',       icon:'bookmark', desc:'收藏與整理網址書籤',       cat:'工作', home:true,  fav:false},
+  {file:'todo.html',      name:'待辦',       icon:'todo',     desc:'多清單·任務與附件',       cat:'工作', home:true,  fav:true},
+  {file:'remember.html',  name:'記憶卡',     icon:'cards',    desc:'雙面列印與逐張朗誦',       cat:'工作', home:true,  fav:true },
+  {file:'note.html',      name:'筆記',       icon:'note',     desc:'彩色便利貼·清單·圖片',     cat:'工作', home:true,  fav:true},
+  {file:'voucher.html',   name:'團購券',     icon:'voucher',  desc:'管理團購優惠券',           cat:'生活', home:false, fav:false},
+  {file:'calc.html',      name:'計算器',     icon:'calc',     desc:'租金回報率·定期計算',       cat:'工具', home:false, fav:false},
+  {file:'leave.html',     name:'年假',       icon:'leave',    desc:'年假額度·月曆排休',         cat:'工具', home:false, fav:false},
+  {file:'absence.html',   name:'缺勤',       icon:'absence',  desc:'病假與親屬照料缺勤',       cat:'工具', home:true,  fav:false},
+  {file:'excel.html',     name:'Excel',      icon:'excel',    desc:'CSV匯入·篩選統計打標籤',     cat:'工具', home:false, fav:false},
+  {file:'timer.html',     name:'計時',       icon:'timer',    desc:'計時·倒數·番茄鐘',           cat:'工具', home:false, fav:false},
+  {file:'wealth.html',    name:'財富',       icon:'wealth',   desc:'美股港股倉位損益',     cat:'工具', home:false, fav:false, adv:true},
+  {file:'ocr.html',       name:'圖文翻譯',   icon:'ocr',      desc:'拍照辨識文字並覆蓋譯文',   cat:'生活', home:true,  fav:true,  adv:true },
+  {file:'album.html',     name:'相簿',       icon:'album',    desc:'收藏喜愛相片·自動縮圖省空間', cat:'生活', home:true,  fav:false},
 ];
 
 const KEY = 'jless_launcher_v1';
@@ -520,7 +621,7 @@ function appExtra(file){
           if(Array.isArray(pm.records)&&pm.records.length){lv=pm.records.slice().sort(function(a,b){return a.date<b.date?-1:1;})[0];}
           var cur=lv?fnum(lv.value):'—';
           var unit=pm.unit?(' '+pm.unit):'';
-          return '<span class="tag">📈 '+String(pm.name||'').slice(0,10)+'：'+cur+unit+(tg?' / '+tg:'')+'</span>';
+          return '<span class="tag">'+String(pm.name||'').slice(0,10)+'：'+cur+unit+(tg?' / '+tg:'')+'</span>';
         }
       }
     }catch(e){}
@@ -555,7 +656,7 @@ function appExtra(file){
           if(!isNaN(d.getTime())&&d>=t0&&d<=new Date(t0.getTime()+7*864e5))soon++;
         });
         if(soon>0) return '<span class="soon">🔔 7日內到期：'+soon+' 項</span>';
-        if(left>0) return '<span class="tag">💰 未用：'+left.toLocaleString()+'</span>';
+        if(left>0) return '<span class="tag">未用：'+left.toLocaleString()+'</span>';
       }
     }catch(e){}
   }
@@ -573,7 +674,7 @@ function appExtra(file){
           var pct=Math.round(se/bt*100);
           return '<span class="'+(se>bt?'soon':'tag')+'">🧾 預算 '+pct+'%（ '+se.toLocaleString()+' / '+bt.toLocaleString()+' ）</span>';
         }
-        if(se>0) return '<span class="tag">🧾 開支：'+se.toLocaleString()+'</span>';
+        if(se>0) return '<span class="tag">開支：'+se.toLocaleString()+'</span>';
       }
     }catch(e){}
   }
@@ -599,7 +700,7 @@ function appExtra(file){
         var tStr=t.getFullYear()+'-'+('0'+(t.getMonth()+1)).slice(-2)+'-'+('0'+t.getDate()).slice(-2);
         var cand=lv.leaves.filter(function(x){return x.status==='plan' && x.date>=tStr;})
                           .sort(function(a,b){return a.date<b.date?-1:(a.date>b.date?1:0);})[0];
-        if(cand) return '<span class="tag">📅 安排：'+cand.date+'</span>';
+        if(cand) return '<span class="tag">安排：'+cand.date+'</span>';
       }
     }catch(e){}
   }
@@ -612,7 +713,7 @@ function appExtra(file){
           if(x.end && x.end>x.date){ var a=new Date(x.date+'T00:00:00'), b=new Date(x.end+'T00:00:00'); var d=Math.round((b-a)/864e5)+1; tot+= d>0?d:1; }
           else tot+=1;
         });
-        if(tot>0) return '<span class="tag">🤒 缺勤：'+tot+' 日</span>';
+        if(tot>0) return '<span class="tag">缺勤：'+tot+' 日</span>';
       }
     }catch(e){}
   }
@@ -632,7 +733,7 @@ function appExtra(file){
           tmv+=mv; tpnl+=(mv-av*net);
         });
         var fmtW=function(n){return (Math.round(n*100)/100).toLocaleString('zh-Hant',{maximumFractionDigits:0});};
-        return '<span class="tag">💎 倉位損益：'+(tpnl>=0?'+':'')+fmtW(tpnl)+'</span>';
+        return '<span class="tag">倉位損益：'+(tpnl>=0?'+':'')+fmtW(tpnl)+'</span>';
       }
     }catch(e){}
   }
@@ -641,7 +742,7 @@ function appExtra(file){
       var al=JSON.parse(localStorage.getItem('jless_album_v1'));
       if(al&&Array.isArray(al.photos)){
         var nf=al.photos.filter(function(p){return p&&p.fav;}).length;
-        if(nf>0)return '<span class="tag">❤️ 喜愛相片：'+nf+'</span>';
+        if(nf>0)return '<span class="tag">喜愛相片：'+nf+'</span>';
       }
     }catch(e){}
   }
@@ -658,21 +759,29 @@ function appExtra(file){
           else tot-=(+t.amt||0);
         });
         var mfmt=function(n){return (Math.round(n*100)/100).toLocaleString('zh-Hant',{maximumFractionDigits:2});};
-        return '<span class="tag">💳 '+mb.members.length+' 張 · 餘額 '+mfmt(tot)+'</span>';
+        return '<span class="tag">'+mb.members.length+' 張 · 餘額 '+mfmt(tot)+'</span>';
       }
     }catch(e){}
   }
   return '';
 }
+function icHTML(key,size){
+  if(window.JLessIcons&&JLessIcons.has(key))return '<div class="ic">'+JLessIcons.svg(key,size||21)+'</div>';
+  return '<div class="ic emoji">'+(key||'•')+'</div>';
+}
+function icSmall(key){
+  if(window.JLessIcons&&JLessIcons.has(key))return '<span class="ci">'+JLessIcons.svg(key,15)+'</span>';
+  return '<span class="ci">'+(key||'•')+'</span>';
+}
 function cardHTML(a){
   return `<a class="card" href="${a.file}" rel="noopener" onclick="markFromHome();if(window.homeSorting){event.preventDefault();return false;}">
-    <div class="ic">${a.icon}</div>
+    ${icHTML(a.icon)}
     <div class="nm">${a.name}</div>
     <div class="xarea">${appExtra(a.file)}</div>
   </a>`;
 }
 function emptyHTML(text){
-  return `<div class="empty"><div class="big">📭</div>${text}</div>`;
+  return `<div class="empty"><div class="big">${ico('grid',30)}</div>${text}</div>`;
 }
 
 /* 首頁卡片自訂排序 */
@@ -687,13 +796,13 @@ function homeCardHTML(a){
   const pd = `onpointerdown="if(window.homeSorting)startDrag(event,'${a.file}')"`;
   if(layout === 'list'){
     return `<a class="card list" href="${a.file}" target="_blank" rel="noopener" onclick="markFromHome();if(window.homeSorting){event.preventDefault();return false;}" ${pd} data-f="${a.file}">
-      <div class="ic">${a.icon}</div>
+      ${icHTML(a.icon,21)}
       <div class="txt"><div class="nm">${a.name}</div><div class="xarea">${appExtra(a.file)}</div></div>
       ${grip}
     </a>`;
   }
   return `<a class="card" href="${a.file}" target="_blank" rel="noopener" onclick="markFromHome();if(window.homeSorting){event.preventDefault();return false;}" ${pd} data-f="${a.file}">
-    <div class="ic">${a.icon}</div>
+    ${icHTML(a.icon)}
     <div class="nm">${a.name}</div>
     <div class="xarea">${appExtra(a.file)}</div>
     ${grip}
@@ -704,9 +813,9 @@ var homeSorting=false;
 function toggleSort(){
   homeSorting=!homeSorting;
   document.getElementById('app').classList.toggle('sorting',homeSorting);
-  var b=document.getElementById('sortBtn');
+  var b=document.getElementById('sortBtn'),t=document.getElementById('sortTxt');
   b.classList.toggle('active',homeSorting);
-  b.textContent=homeSorting?'完成':'⇅ 排序';
+  if(t)t.textContent=homeSorting?'完成':'排序';
   window.homeSorting=homeSorting;
 }
 
@@ -723,32 +832,27 @@ function renderBookmarks(){
   items.sort(function(a,b){return (a.seq||0)-(b.seq||0);});
   grid.innerHTML=items.map(function(b){
     var host=''; try{host=new URL(b.url).hostname.replace(/^www\./,'');}catch(e){host=b.url;}
-    var ic = b.img ? '<div class="ic" style="background:transparent;border:none;overflow:hidden"><img src="'+hEsc(b.img)+'" style="width:100%;height:100%;object-fit:cover;border-radius:12px" onerror="this.style.display=\'none\'"></div>' : '<div class="ic">🌐</div>';
+    var ic = b.img ? '<div class="ic" style="background:transparent;border:none;overflow:hidden"><img src="'+hEsc(b.img)+'" style="width:100%;height:100%;object-fit:cover;border-radius:12px" onerror="this.style.display=\'none\'"></div>' : '<div class="ic">'+ico('bookmark',21)+'</div>';
     return '<a class="card" href="'+hEsc(b.url)+'" target="_blank" rel="noopener">'+ic+'<div class="nm">'+hEsc(b.title||host)+'</div><span class="tag">'+hEsc(host)+'</span></a>';
   }).join('');
 }
+/* 快捷列：常用（實心）＋ 最近使用（虛線），合併為一行，省下一整列高度 */
 function renderChips(){
-  const list = state.filter(a => a.fav && isVisible(a));
+  const fav = state.filter(a => a.fav && isVisible(a));
+  const favFiles = fav.map(a=>a.file);
+  let recentFiles=[];
+  try{recentFiles=JSON.parse(localStorage.getItem('jless_recent_apps_v1')||'[]');}catch(e){}
+  const extra=(Array.isArray(recentFiles)?recentFiles:[])
+    .filter(f=>favFiles.indexOf(f)<0&&state.some(a=>a.file===f&&isVisible(a)))
+    .slice(0,3)
+    .map(f=>state.filter(a=>a.file===f)[0]);
+  const all=fav.concat(extra);
   const el = document.getElementById('chips');
-  if(!list.length){ el.style.display='none'; el.innerHTML=''; return; }
+  if(!all.length){ el.style.display='none'; el.innerHTML=''; return; }
   el.style.display='flex';
-  el.innerHTML = list.map(a =>
-    '<a class="chip" href="'+a.file+'" rel="noopener" onclick="markFromHome()"><span class="ci">'+a.icon+'</span>'+a.name+'</a>'
+  el.innerHTML = all.map((a,i) =>
+    '<a class="chip'+(i>=fav.length?' ghost':'')+'" href="'+a.file+'" rel="noopener" onclick="markFromHome()">'+icSmall(a.icon)+a.name+'</a>'
   ).join('');
-}
-/* 最近使用：由共用模組記錄，首頁動態置頂，減少小屏捲動 */
-function renderRecent(){
-  const el=document.getElementById('recentBox');if(!el)return;
-  let files=[];try{files=JSON.parse(localStorage.getItem('jless_recent_apps_v1')||'[]');}catch(e){}
-  files=(Array.isArray(files)?files:[])
-    .filter(f=>state.some(a=>a.file===f&&isVisible(a))).slice(0,6);
-  if(!files.length){el.style.display='none';el.innerHTML='';return;}
-  el.style.display='flex';
-  el.innerHTML='<span style="flex:0 0 auto;display:inline-flex;align-items:center;font-size:11px;color:var(--muted);padding-right:3px;white-space:nowrap">🕘 最近</span>'+
-    files.map(f=>{
-      const a=state.filter(x=>x.file===f)[0];
-      return '<a class="chip" href="'+f+'" rel="noopener" onclick="markFromHome()"><span class="ci">'+a.icon+'</span>'+a.name+'</a>';
-    }).join('');
 }
 /* ===== 今日頁：可勾完成、快速新增、跨應用摘要 ===== */
 function pad2(n){return (n<10?'0':'')+n;}
@@ -802,6 +906,7 @@ function completeAllOverdue(){
     l.tasks=fresh.concat(keep);
   });
   if(!writeJSON('jless_todo_v1',d))return;
+  try{JLess.haptic(20);}catch(e){}
   renderFocus();
   if(window.JLess&&JLess.undo)JLess.undo('已完成 '+moved.length+' 筆逾期事項',function(){
     var dd=readJSON('jless_todo_v1');if(!dd)return;
@@ -827,6 +932,7 @@ function toggleHabitToday(id){
   if(!had)next.push({k:'q'+Date.now().toString(36),id:id,t:Date.now()});
   if(next.length)d.logs[iso]=next;else delete d.logs[iso];
   if(writeJSON('habit_checkin_v1',d)){
+    try{JLess.haptic(had?6:14);}catch(e){}
     renderFocus();
     if(window.JLess&&JLess.util)JLess.util.toast(had?'已取消打卡':'已打卡');
   }
@@ -848,6 +954,7 @@ function completeTodo(listId,taskId){
   l.completed.unshift(t);
   try{if(window.JLess&&JLess.notify&&JLess.notify.cancel)JLess.notify.cancel('todo_'+taskId);}catch(e){}
   if(writeJSON('jless_todo_v1',d)){
+    try{JLess.haptic(14);}catch(e){}
     renderFocus();
     if(window.JLess&&JLess.undo){
       JLess.undo('已完成「'+t.title+'」'+(next?'，已產生下一次':''),function(){
@@ -912,13 +1019,43 @@ function dueTodos(){
   out.sort(function(a,b){return String(a.task.due).localeCompare(String(b.task.due));});
   return out;
 }
+function ico(n,s){return (window.JLessIcons&&JLessIcons.svg(n,s))||'';}
+function money(n){return '$'+(Math.round((+n||0)*100)/100).toLocaleString('zh-Hant',{maximumFractionDigits:2});}
+function ringSVG(pct,size){
+  var s=size||46, r=(s-6)/2, c=2*Math.PI*r;
+  var on=Math.max(0,Math.min(1,pct||0));
+  return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 '+s+' '+s+'" aria-hidden="true">'+
+    '<circle cx="'+(s/2)+'" cy="'+(s/2)+'" r="'+r+'" fill="none" stroke="var(--line2)" stroke-width="4"/>'+
+    '<circle cx="'+(s/2)+'" cy="'+(s/2)+'" r="'+r+'" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round" '+
+    'stroke-dasharray="'+c.toFixed(1)+'" stroke-dashoffset="'+(c*(1-on)).toFixed(1)+'" '+
+    'style="transition:stroke-dashoffset var(--dur-3) var(--ease)"/></svg>';
+}
+/* 數字滾動：每個 session 只播一次，尊重減少動態設定 */
+function animateNums(root){
+  if(!root||!root.getAttribute||root.getAttribute('data-rolled')==='1')return;
+  root.setAttribute('data-rolled','1');
+  if(!window.matchMedia||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  if(!root.querySelectorAll)return;
+  Array.prototype.forEach.call(root.querySelectorAll('[data-n]'),function(el){
+    var to=parseFloat(el.getAttribute('data-n')); if(!isFinite(to))return;
+    var pre=el.getAttribute('data-pre')||'',suf=el.getAttribute('data-suf')||'',dec=(to%1)?1:0;
+    var t0=performance.now();
+    function step(t){
+      var p=Math.min(1,(t-t0)/520), e=1-Math.pow(1-p,3), v=to*e;
+      el.textContent=pre+(dec?v.toFixed(1):Math.round(v).toLocaleString('zh-Hant'))+suf;
+      if(p<1)requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  });
+}
 function renderFocus(){
-  var box=document.getElementById('focusBox');if(!box)return;
+  var box=document.getElementById('focusBox'); if(!box) return;
   var today=new Date();
   var wd='日一二三四五六'.charAt(today.getDay());
-  var habits=[],hab=readJSON('habit_checkin_v1');
+  var hab=readJSON('habit_checkin_v1');
+  var habits=[];
   if(hab&&Array.isArray(hab.habits)){
-    var iso=isoToday(),logs=(hab.logs&&Array.isArray(hab.logs[iso]))?hab.logs[iso]:[];
+    var iso=isoToday(), logs=(hab.logs&&Array.isArray(hab.logs[iso]))?hab.logs[iso]:[];
     habits=hab.habits.filter(function(h){return h&&h.created<=iso&&habitDayOn(h,iso);}).map(function(h){
       return {h:h,done:logs.some(function(e){return e&&e.id===h.id;})};
     });
@@ -926,142 +1063,94 @@ function renderFocus(){
   }
   var todos=dueTodos();
   try{if(window.JLess&&JLess.badge)JLess.badge.set(todos.length);}catch(e){}
-  var total=habits.length,done=habits.filter(function(x){return x.done;}).length;
-  var lines=[];
-
-  habits.slice(0,4).forEach(function(x){
-    lines.push('<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px dashed var(--line)">'+
-      '<button onclick="toggleHabitToday(\''+x.h.id+'\')" aria-label="打卡" style="width:28px;height:28px;border-radius:50%;flex:0 0 auto;cursor:pointer;'+
-      'border:1.5px solid '+(x.done?'var(--accent)':'var(--line)')+';background:'+(x.done?'var(--accent)':'var(--panel)')+';color:'+(x.done?'#fff':'var(--muted)')+';font-size:14px">'+(x.done?'✓':'')+'</button>'+
-      '<div style="flex:1;min-width:0;font-size:13px;'+(x.done?'color:var(--muted);text-decoration:line-through':'font-weight:600;color:var(--ink)')+'">'+
-        (x.h.icon?x.h.icon+' ':'')+hEsc(x.h.name||'習慣')+'</div>'+
-      (x.h.weekly?'<span style="font-size:10.5px;color:var(--muted);flex:0 0 auto">每週 '+x.h.weekly+'</span>':'')+
-    '</div>');
-  });
+  var total=habits.length, done=habits.filter(function(x){return x.done;}).length;
   var lateCount=todos.filter(function(x){return x.task.due<isoToday();}).length;
-  todos.slice(0,4).forEach(function(x){
-    var late=x.task.due<isoToday();
-    lines.push('<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px dashed var(--line)">'+
-      '<button onclick="completeTodo(\''+x.listId+'\',\''+x.task.id+'\')" aria-label="完成 '+(x.task.title||'待辦')+'" style="width:32px;height:32px;border-radius:50%;flex:0 0 auto;cursor:pointer;border:1.5px solid var(--line);background:var(--panel);color:var(--muted);font-size:14px"></button>'+
-      '<div style="flex:1;min-width:0;font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+hEsc(x.task.title)+
-        (x.task.repeat&&x.task.repeat!=='none'?'<span style="font-size:10.5px;color:var(--green,#2e8f7e);margin-left:6px">↻ '+({daily:'每日',weekly:'每週',monthly:'每月'}[x.task.repeat]||'重複')+'</span>':'')+'</div>'+
-      '<span style="font-size:10.5px;flex:0 0 auto;color:'+(late?'var(--red)':'var(--muted)')+'">'+(late?'逾期':'今天')+(x.task.time?' '+x.task.time:'')+'</span>'+
-    '</div>');
-  });
+  var remain=(total-done)+todos.length;
 
-  var chips=[];
-  var spend=monthSpend(),prev=monthSpend(prevMonth()),delta=prev>0?Math.round((spend-prev)/prev*100):0;
-  if(spend>0)chips.push('<a href="quickbook.html" onclick="markFromHome()" style="text-decoration:none;color:var(--ink2);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 10px;font-size:11.5px;white-space:nowrap">🧾 本月支出 '+spend.toLocaleString('zh-Hant',{maximumFractionDigits:2})+(prev>0?' <span style="color:'+(delta>0?'var(--red)':'var(--green)')+'">'+(delta>0?'+':'')+delta+'%</span>':'')+'</a>');
-  var mb=readJSON('jless_member_v1');
+  var spend=monthSpend(), prev=monthSpend(prevMonth());
+  var delta=prev>0?Math.round((spend-prev)/prev*100):0;
+  var mb=readJSON('jless_member_v1'), bal=0, hasMem=false, alive={};
   if(mb&&Array.isArray(mb.members)&&mb.members.length){
-    var alive={};mb.members.forEach(function(m){alive[m.id]=1;});
-    var bal=0;mb.txns.forEach(function(t){if(!t||!alive[t.mid])return;if(t.type==='topup')bal+=(+t.amt||0)+(+t.bonus||0);else bal-=(+t.amt||0);});
-    chips.push('<a href="member.html" onclick="markFromHome()" style="text-decoration:none;color:var(--ink2);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 10px;font-size:11.5px;white-space:nowrap">💳 會員餘額 '+bal.toLocaleString('zh-Hant',{maximumFractionDigits:2})+'</a>');
-  }
-  try{
-    var cb=readJSON('coupon_book_v1'),soon=0,t0=new Date();t0.setHours(0,0,0,0);
-    (Array.isArray(cb&&cb.favs)?cb.favs:[]).forEach(function(f){
-      if(!f||!f.expiry)return;
-      var d=new Date(f.expiry+'T00:00:00');
-      if(!isNaN(d.getTime())&&d>=t0&&d<=new Date(t0.getTime()+7*864e5))soon++;
+    hasMem=true; mb.members.forEach(function(m){alive[m.id]=1;});
+    (mb.txns||[]).forEach(function(t){
+      if(!t||!alive[t.mid])return;
+      if(t.type==='topup')bal+=(+t.amt||0)+(+t.bonus||0);else bal-=(+t.amt||0);
     });
-    if(soon>0)chips.push('<a href="consume.html" onclick="markFromHome()" style="text-decoration:none;color:var(--orange);background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:999px;padding:6px 10px;font-size:11.5px;white-space:nowrap">🔔 7 日內到期 '+soon+' 張</a>');
-  }catch(e){}
-  try{
-    var meta=JLessBackup.meta(),last=+meta.lastExport||0;
-    var days=last?Math.floor((Date.now()-last)/864e5):-1;
-    if(days<0)chips.push('<button type="button" onclick="quickBackup()" style="cursor:pointer;color:var(--orange);background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:999px;padding:6px 10px;font-size:11.5px;white-space:nowrap">💾 尚未備份 · 立即備份</button>');
-    else if(days>=7)chips.push('<button type="button" onclick="quickBackup()" style="cursor:pointer;color:var(--orange);background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:999px;padding:6px 10px;font-size:11.5px;white-space:nowrap">💾 備份已 '+days+' 日 · 立即備份</button>');
-  }catch(e){}
-
-  var streak=habitStreak();
-  var acts='<div style="display:flex;gap:6px;margin-top:9px">'+
-    '<button type="button" onclick="openQuickAdd(\'expense\')" style="flex:1;min-height:36px;border:1px solid var(--accent-line);background:var(--accent-soft);color:var(--accent);border-radius:10px;font-size:12px;font-weight:700;cursor:pointer">＋ 記一筆</button>'+
-    '<button type="button" onclick="openQuickAdd(\'todo\')" style="flex:1;min-height:36px;border:1px solid var(--line);background:var(--panel);color:var(--ink2);border-radius:10px;font-size:12px;font-weight:700;cursor:pointer">＋ 加待辦</button>'+
-    (lateCount>1?'<button type="button" onclick="completeAllOverdue()" style="flex:0 0 auto;min-height:36px;padding:0 9px;border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:10px;font-size:11.5px;cursor:pointer">全部完成 '+lateCount+'</button>':'')+
-  '</div>';
-  if(!lines.length&&!chips.length){
-    box.innerHTML='<div style="margin:10px 16px 0;padding:13px 14px;background:var(--panel);border:1px solid var(--line);border-radius:16px">'+
-      '<div style="display:flex;align-items:center;gap:10px"><div style="font-size:22px">☀️</div><div style="flex:1"><div style="font-size:13px;font-weight:700;color:var(--ink)">今日還沒有事項</div>'+
-      '<div style="font-size:11.5px;color:var(--muted);margin-top:2px">用底部中央「＋ 新增」快速記一筆</div></div></div>'+acts+'</div>';
-    renderWallet();return;
   }
-  box.innerHTML='<div style="margin:10px 16px 0;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:16px">'+
-    '<div style="display:flex;align-items:center;gap:8px">'+
-      '<b style="font-size:13px;color:var(--ink)">今日</b>'+
-      '<span style="font-size:11px;color:var(--muted)">'+(today.getMonth()+1)+' 月 '+today.getDate()+' 日 · 週'+wd+'</span>'+
-      (total?'<span style="font-size:11px;color:var(--muted);margin-left:auto">習慣 '+done+'/'+total+'</span>':'')+
-      (streak>1?'<span style="font-size:11px;color:var(--orange);margin-left:6px">🔥 '+streak+'</span>':'')+
-    '</div>'+
-    (lines.length?'<div style="margin-top:4px">'+lines.join('')+'</div>':'')+
-    (chips.length?'<div style="display:flex;flex-wrap:wrap;gap:6px;'+(lines.length?'border-top:1px dashed var(--line);padding-top:9px;margin-top:4px':'margin-top:8px')+'">'+chips.join('')+'</div>':'')+
-    acts+
-  '</div>';
-  renderWallet();
-}
-/* 錢包：會員餘額 + 本月支出 + 到期券，收合成一張可折疊卡 */
-function walletData(){
-  var mb=readJSON('jless_member_v1'),bal=0,alive={};
-  if(mb&&Array.isArray(mb.members))mb.members.forEach(function(m){alive[m.id]=1;});
-  if(mb&&Array.isArray(mb.txns))mb.txns.forEach(function(t){
-    if(!t||!alive[t.mid])return;
-    if(t.type==='topup')bal+=(+t.amt||0)+(+t.bonus||0);else bal-=(+t.amt||0);
-  });
-  var soon=[],cb=readJSON('coupon_book_v1'),t0=new Date();t0.setHours(0,0,0,0);
+  var soon=0,cb=readJSON('coupon_book_v1'),t0=new Date();t0.setHours(0,0,0,0);
   (Array.isArray(cb&&cb.favs)?cb.favs:[]).forEach(function(f){
     if(!f||!f.expiry)return;
     var d=new Date(f.expiry+'T00:00:00');
-    if(!isNaN(d.getTime())&&d>=t0){
-      var dd=Math.ceil((d.getTime()-t0.getTime())/864e5);
-      if(dd<=7)soon.push({name:f.name||f.shop||'優惠券',days:dd});
-    }
+    if(!isNaN(d.getTime())&&d>=t0&&Math.ceil((d.getTime()-t0.getTime())/864e5)<=7)soon++;
   });
-  soon.sort(function(a,b){return a.days-b.days;});
-  return {bal:bal,spend:monthSpend(),soon:soon};
-}
-function renderWallet(){
-  var box=document.getElementById('walletBox');if(!box)return;
-  var open=false;try{open=localStorage.getItem('jless_wallet_open_v1')==='1';}catch(e){}
-  var d=walletData();
-  var head='<button type="button" onclick="toggleWallet()" aria-expanded="'+open+'" style="width:100%;display:flex;align-items:center;gap:8px;border:none;background:none;cursor:pointer;padding:0;text-align:left">'+
-    '<b style="font-size:13px;color:var(--ink)">💼 錢包</b>'+
-    '<span style="font-size:11.5px;color:var(--muted);margin-left:auto">'+(d.soon.length?'<span style="color:var(--orange)">'+d.soon.length+' 張將到期 · </span>':'')+'點開詳情</span>'+
-    '<span style="color:var(--muted);font-size:13px">'+(open?'▾':'▸')+'</span></button>';
-  var body='';
-  if(open){
-    body='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">'+
-      '<a href="member.html" onclick="markFromHome()" style="text-decoration:none;background:var(--bg);border:1px solid var(--line);border-radius:11px;padding:9px 10px">'+
-        '<div style="font-size:10.5px;color:var(--muted)">會員餘額</div><div style="font-size:16px;font-weight:800;color:var(--ink)">$'+d.bal.toLocaleString('zh-Hant',{maximumFractionDigits:2})+'</div></a>'+
-      '<a href="quickbook.html" onclick="markFromHome()" style="text-decoration:none;background:var(--bg);border:1px solid var(--line);border-radius:11px;padding:9px 10px">'+
-        '<div style="font-size:10.5px;color:var(--muted)">本月支出</div><div style="font-size:16px;font-weight:800;color:var(--ink)">$'+d.spend.toLocaleString('zh-Hant',{maximumFractionDigits:2})+'</div></a></div>'+
-      (d.soon.length?'<div style="margin-top:9px;font-size:11px;color:var(--muted)">7 日內到期</div>'+d.soon.slice(0,3).map(function(x){
-        return '<a href="consume.html" onclick="markFromHome()" style="display:flex;gap:8px;align-items:center;text-decoration:none;color:var(--ink2);font-size:12px;padding:6px 0;border-top:1px dashed var(--line)"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🎟️ '+hEsc(x.name)+'</span><span style="color:var(--orange);font-weight:700">'+(x.days===0?'今天':x.days+' 日')+'</span></a>';
-      }).join(''):'<div style="margin-top:9px;font-size:11.5px;color:var(--muted)">近 7 日沒有到期 coupon</div>');
+
+  var subTxt=total?'':(todos.length?('待辦 '+todos.length):'資料只存在這台裝置');
+  var title=(total+todos.length)?(remain?'還有 '+remain+' 件事':'今天全部完成'):'開始建立你的工具箱';
+
+  var head='<div class="hero-top"><div style="min-width:0">'+
+    '<div class="hero-date">'+(today.getMonth()+1)+' 月 '+today.getDate()+' 日 · 週'+wd+'</div>'+
+    '<div class="hero-title">'+title+'</div>'+
+    (subTxt?'<div class="hero-sub">'+subTxt+'</div>':'')+
+  '</div>'+
+  (total?'<div class="hero-ring">'+ringSVG(done/total)+'<span class="rt num">'+done+'/'+total+'</span></div>':'')+
+  '</div>';
+
+  var pills=habits.slice(0,4).map(function(x){
+    return '<button type="button" class="hp'+(x.done?' on':'')+'" aria-pressed="'+x.done+'" onclick="toggleHabitToday(\''+x.h.id+'\')">'+
+      '<span class="dot">✓</span>'+hEsc(x.h.name||'習慣')+'</button>';
+  }).join('');
+
+  var rows=todos.slice(0,2).map(function(x){
+    var late=x.task.due<isoToday();
+    return '<div class="hero-row">'+
+      '<button type="button" class="tick" aria-label="完成" onclick="completeTodo(\''+x.listId+'\',\''+x.task.id+'\')">✓</button>'+
+      '<div class="tx">'+hEsc(x.task.title||'待辦')+'</div>'+
+      '<span class="mt" style="color:'+(late?'var(--red)':'var(--muted)')+'">'+(late?'逾期':'今天')+'</span></div>';
+  }).join('');
+
+  var spendN=Math.round(spend*100)/100, balN=Math.round(bal*100)/100;
+  var stats='<div class="hero-stats">'+
+    '<a class="hs" href="quickbook.html" onclick="markFromHome()"><div class="k">本月支出</div><div class="v">'+
+      '<span data-n="'+spendN+'" data-pre="$">'+money(spendN)+'</span>'+
+      (prev>0?' <small style="color:'+(delta>0?'var(--red)':'var(--green)')+'">'+(delta>0?'+':'')+delta+'%</small>':'')+'</div></a>'+
+    '<a class="hs" href="member.html" onclick="markFromHome()"><div class="k">會員餘額</div><div class="v">'+
+      (hasMem?'<span data-n="'+balN+'" data-pre="$">'+money(balN)+'</span>':'—')+'</div></a>'+
+    '<a class="hs" href="consume.html" onclick="markFromHome()"><div class="k">7 日內到期</div><div class="v"'+(soon?' style="color:var(--orange)"':'')+'>'+
+      (soon?'<span data-n="'+soon+'">'+soon+'</span> <small>張</small>':'—')+'</div></a>'+
+  '</div>';
+
+  var acts='<div class="hero-acts">'+
+    '<button type="button" class="ha-main" onclick="JLess.quick.open(\'expense\')">記一筆</button>'+
+    '<button type="button" class="ha-ghost" onclick="JLess.quick.open(\'todo\')">加待辦</button>'+
+  '</div>';
+
+  var note='';
+  if(lateCount>1){
+    note='<button type="button" class="hero-note" onclick="completeAllOverdue()">'+ico('check',15)+'一鍵完成 '+lateCount+' 筆逾期<span class="ar">›</span></button>';
+  }else{
+    var need=false,days=0;
+    try{
+      var meta=JLessBackup.meta(),last=+meta.lastExport||0;
+      days=last?Math.floor((Date.now()-last)/864e5):-1;
+      need=(days<0||days>=7);
+    }catch(e){}
+    if(need)note='<button type="button" class="hero-note" onclick="quickBackup()">'+ico('wallet',15)+(days<0?'尚未備份 · 立即備份':('備份已 '+days+' 日 · 立即備份'))+'<span class="ar">›</span></button>';
   }
-  box.innerHTML='<div style="margin:9px 16px 0;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:16px">'+head+body+'</div>';
+
+  box.innerHTML='<div class="hero">'+head+(pills?'<div class="hero-pills">'+pills+'</div>':'')+rows+stats+acts+note+'</div>';
+  animateNums(box);
 }
-/* ===== 到期聚合：待辦逾期／券到期／記憶卡待溫習，集中一覽 ===== */
+/* ===== 到期提示：只列今日卡未涵蓋的券與記憶卡，最多 3 項 ===== */
 function digestData(){
-  var items=[],today=isoToday(),t0=new Date();t0.setHours(0,0,0,0);
-  /* 逾期與今日待辦 */
-  var td=readJSON('jless_todo_v1');
-  if(td&&Array.isArray(td.lists))td.lists.forEach(function(l){
-    (l.tasks||[]).forEach(function(t){
-      if(!t||!t.due||t.due>today)return;
-      var late=t.due<today;
-      items.push({kind:'todo',icon:'✅',name:t.title||'待辦',detail:late?('逾期 '+t.due):'今天到期',urgent:late,file:'todo.html'});
-    });
-  });
-  /* 7 日內到期消費券 */
+  var items=[],t0=new Date();t0.setHours(0,0,0,0);
   var cb=readJSON('coupon_book_v1');
   (Array.isArray(cb&&cb.favs)?cb.favs:[]).forEach(function(f){
     if(!f||!f.expiry)return;
     var d=new Date(f.expiry+'T00:00:00');
     if(isNaN(d.getTime()))return;
     var dd=Math.ceil((d.getTime()-t0.getTime())/864e5);
-    if(dd>=0&&dd<=7)items.push({kind:'voucher',icon:'🎟️',name:f.name||f.shop||'優惠券',detail:dd===0?'今天到期':(dd+' 日後到期'),urgent:dd<=2,file:'consume.html'});
+    if(dd>=0&&dd<=7)items.push({kind:'voucher',name:f.name||f.shop||'優惠券',detail:dd===0?'今天到期':(dd+' 日後'),urgent:dd<=2,file:'consume.html'});
   });
-  /* 記憶卡待溫習（若有 due 欄位） */
   var fc=readJSON('flashcard_list_v1');
   var cards=(Array.isArray(fc)?fc:(fc&&Array.isArray(fc.cards)?fc.cards:[]));
   var dueN=0;cards.forEach(function(c){
@@ -1069,7 +1158,7 @@ function digestData(){
     var d=new Date(c.due+'T00:00:00');
     if(!isNaN(d.getTime())&&d<=new Date(t0.getTime()+864e5))dueN++;
   });
-  if(dueN)items.push({kind:'flash',icon:'🗂️',name:'記憶卡待溫習',detail:dueN+' 張到期',urgent:false,file:'remember.html'});
+  if(dueN)items.push({kind:'flash',name:'記憶卡待溫習',detail:dueN+' 張',urgent:false,file:'remember.html'});
   items.sort(function(a,b){return (b.urgent?1:0)-(a.urgent?1:0);});
   return items;
 }
@@ -1077,24 +1166,20 @@ function renderDigest(){
   var box=document.getElementById('digestBox');if(!box)return;
   var items=digestData();
   if(!items.length){box.innerHTML='';return;}
-  var show=items.slice(0,6);
-  var rows=show.map(function(x){
-    return '<a href="'+x.file+'" onclick="markFromHome()" style="display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--ink2);padding:8px 0;border-top:1px dashed var(--line)">'+
-      '<span style="font-size:16px;flex:0 0 auto">'+x.icon+'</span>'+
-      '<span style="flex:1;min-width:0;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+hEsc(x.name)+'</span>'+
-      '<span style="flex:0 0 auto;font-size:11px;color:'+(x.urgent?'var(--red)':'var(--muted)')+'">'+hEsc(x.detail)+'</span></a>';
+  var rows=items.slice(0,3).map(function(x){
+    return '<a href="'+x.file+'" onclick="markFromHome()" class="hero-row" style="border-top:1px solid var(--line2);text-decoration:none;color:inherit;padding:9px 0">'+
+      '<span class="tx">'+hEsc(x.name)+'</span>'+
+      '<span class="mt" style="color:'+(x.urgent?'var(--red)':'var(--muted)')+'">'+hEsc(x.detail)+'</span>'+
+      '<span class="mt" style="color:var(--muted)">›</span></a>';
   }).join('');
-  box.innerHTML='<div style="margin:9px 16px 0;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:16px">'+
-    '<div style="display:flex;align-items:center;gap:8px"><b style="font-size:13px;color:var(--ink)">🔔 到期一覽</b>'+
-    '<span style="font-size:11px;color:var(--muted);margin-left:auto">'+items.length+' 項 · 點開處理</span></div>'+rows+
-    (items.length>6?'<div style="font-size:11px;color:var(--muted);text-align:center;padding-top:7px">另有 '+(items.length-6)+' 項，前往各應用查看</div>':'')+'</div>';
-}
-function toggleWallet(){
-  var open=false;try{open=localStorage.getItem('jless_wallet_open_v1')==='1';}catch(e){}
-  try{localStorage.setItem('jless_wallet_open_v1',open?'0':'1');}catch(e){}
-  renderWallet();
+  box.innerHTML='<div class="hero" style="margin-top:10px;box-shadow:var(--e1);padding:14px 16px">'+
+    '<div style="display:flex;align-items:center;gap:6px;color:var(--ink2)">'+ico('bell',15)+
+    '<b style="font-size:calc(13px * var(--fs));font-weight:600">提醒</b>'+
+    '<span style="font-size:calc(11px * var(--fs));color:var(--muted);margin-left:auto">'+items.length+' 項</span></div>'+
+    rows+'</div>';
 }
 function renderHome(){
+  renderReview();
   renderFocus();
   renderDigest();
   const list = orderedHomeList();
@@ -1104,7 +1189,67 @@ function renderHome(){
     emptyHTML('首頁尚未顯示任何卡片。<br>請到「設定」開啟「首頁卡片」。');
   renderBookmarks();
   renderChips();
-  renderRecent();
+}
+
+/* ===== 每週回顧：新的一週首次開啟時出現，可關閉 ===== */
+function weekStart(d){
+  var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());
+  var w=(x.getDay()+6)%7; /* 週一為一週之始 */
+  x.setDate(x.getDate()-w);
+  return x;
+}
+function weekKey(d){
+  var x=weekStart(d);
+  return x.getFullYear()+'-'+pad2(x.getMonth()+1)+'-'+pad2(x.getDate());
+}
+function lastWeekStats(){
+  var start=weekStart(new Date()); start.setDate(start.getDate()-7);
+  var end=new Date(start.getTime()+7*864e5);
+  var s0=start.getTime(), e0=end.getTime();
+  var spend=0,txn=0;
+  var qb=readJSON('jless_quickbook_v1');
+  if(qb&&Array.isArray(qb.txns))qb.txns.forEach(function(t){
+    if(!t)return;
+    var d=new Date(String(t.date||'')+'T12:00:00').getTime();
+    if(isNaN(d)||d<s0||d>=e0)return;
+    txn++;
+    if(t.type==='expense')spend+=(+t.amount||0);
+  });
+  var habit=0,hd=readJSON('habit_checkin_v1');
+  if(hd&&hd.logs&&typeof hd.logs==='object'){
+    Object.keys(hd.logs).forEach(function(k){
+      var d=new Date(k+'T12:00:00').getTime();
+      if(!isNaN(d)&&d>=s0&&d<e0&&Array.isArray(hd.logs[k]))habit+=hd.logs[k].length;
+    });
+  }
+  var todo=0,td=readJSON('jless_todo_v1');
+  if(td&&Array.isArray(td.lists))td.lists.forEach(function(l){
+    (l.completed||[]).forEach(function(t){
+      if(t&&t.completedAt>=s0&&t.completedAt<e0)todo++;
+    });
+  });
+  return {has:(txn||habit||todo)>0,spend:money(spend),txn:txn,habit:habit,todo:todo};
+}
+function renderReview(){
+  var box=document.getElementById('reviewBox'); if(!box) return;
+  var seen=''; try{seen=localStorage.getItem('jless_review_seen_v1')||'';}catch(e){}
+  if(seen===weekKey(new Date())){ box.innerHTML=''; return; }
+  var r=lastWeekStats();
+  if(!r.has){ box.innerHTML=''; return; }
+  box.innerHTML='<div class="review">'+
+    '<button class="x" type="button" aria-label="關閉" onclick="dismissReview()">✕</button>'+
+    '<h3>上週回顧</h3>'+
+    '<div class="g">'+
+      '<div><b class="num">'+r.spend+'</b><span>支出</span></div>'+
+      '<div><b class="num">'+r.txn+'</b><span>筆記帳</span></div>'+
+      '<div><b class="num">'+r.habit+'</b><span>次打卡</span></div>'+
+      '<div><b class="num">'+r.todo+'</b><span>項完成</span></div>'+
+    '</div></div>';
+  animateNums(box);
+}
+function dismissReview(){
+  try{localStorage.setItem('jless_review_seen_v1',weekKey(new Date()));}catch(e){}
+  var box=document.getElementById('reviewBox'); if(box) box.innerHTML='';
 }
 function renderAll(){
   document.getElementById('allGrid').innerHTML = state.filter(isVisible).map(cardHTML).join('');
@@ -1117,10 +1262,10 @@ function renderFav(){
 }
 function renderSettings(){
   const advRow = `<div class="set-row">
-      <div class="ic">🔓</div>
+      <div class="ic">${ico('spark',20)}</div>
       <div class="meta">
         <div class="nm">開啟進階功能</div>
-        <div class="ds">以密碼解鎖</div>
+        <div class="ds">以 PIN 解鎖</div>
       </div>
       <div class="toggles">
         <label class="tg"><span>進階</span>
@@ -1130,7 +1275,7 @@ function renderSettings(){
     </div>`;
   const rows = state.map((a,idx) =>
     isVisible(a) ? `<div class="set-row">
-      <div class="ic">${a.icon}</div>
+      ${icHTML(a.icon,20)}
       <div class="meta">
         <div class="nm">${a.name}</div>
         <div class="ds">${a.desc} · ${a.cat}</div>
@@ -1506,6 +1651,38 @@ function go(view){
   window.scrollTo({top:0,behavior:'smooth'});
 }
 
+/* ===== 首次啟動引導（只出現一次） ===== */
+var OB_KEY='jless_onboard_v1';
+var obSteps=[
+  {ic:'spark',t:'你的本機工具箱',d:'18 個小工具集中在這裡。資料只存在這台裝置，不上傳、免登入，離線也能用。'},
+  {ic:'plus',t:'一個「＋」就能新增',d:'底部中央的「＋」可直接記一筆、加待辦或寫筆記，不必先打開對應的應用。'},
+  {ic:'wallet',t:'記得定期備份',d:'設定 → 資料備份可匯出加密檔。換手機或同步電腦，都靠這份備份。'}
+];
+var obIdx=0;
+function obRender(){
+  var s=obSteps[obIdx];
+  var ic=document.getElementById('obIc'),t=document.getElementById('obTitle'),d=document.getElementById('obText');
+  if(!ic)return;
+  ic.innerHTML=ico(s.ic,26); t.textContent=s.t; d.textContent=s.d;
+  document.getElementById('obDots').innerHTML=obSteps.map(function(_,i){return '<i class="'+(i===obIdx?'on':'')+'"></i>';}).join('');
+  document.getElementById('obNext').textContent=(obIdx===obSteps.length-1?'開始使用':'下一步');
+  document.getElementById('obSkip').style.visibility=(obIdx===obSteps.length-1?'hidden':'visible');
+}
+function obNext(){ if(obIdx<obSteps.length-1){obIdx++;obRender();} else obClose(); }
+function obClose(){
+  try{localStorage.setItem(OB_KEY,'1');}catch(e){}
+  var m=document.getElementById('obMask'); if(m)m.classList.remove('on');
+}
+function obMaybe(){
+  try{ if(localStorage.getItem(OB_KEY)==='1')return; }catch(e){ return; }
+  setTimeout(function(){
+    if(!document.getElementById('obMask'))return;
+    obIdx=0; obRender(); obMaybeShown=true;
+    document.getElementById('obMask').classList.add('on');
+  },700);
+}
+var obMaybeShown=false;
+
 /* 初始化 */
 applySkin();
 applyLayout();
@@ -1521,6 +1698,7 @@ window.addEventListener('jless:data',function(){renderFocus();renderDigest();});
 window.addEventListener('storage',function(e){
   if(e&&/jless_todo|habit_checkin|jless_quickbook|jless_member|coupon_book|flashcard/.test(e.key||'')){renderFocus();renderDigest();}
 });
+obMaybe();
 </script>
 <div id="advModal" class="adv-modal" style="display:none">
   <div class="adv-box">
@@ -1547,6 +1725,18 @@ window.addEventListener('storage',function(e){
     <div style="display:flex;gap:10px;margin-top:15px">
       <button type="button" onclick="closeBkPwdModal(null)" style="flex:1;min-height:42px;border:1px solid var(--line);background:var(--panel);color:var(--ink2);border-radius:11px;font-weight:700;cursor:pointer">取消</button>
       <button type="button" onclick="submitBkPwd()" style="flex:1;min-height:42px;border:none;background:var(--accent);color:#fff;border-radius:11px;font-weight:700;cursor:pointer">確定</button>
+    </div>
+  </div>
+</div>
+<div class="ob" id="obMask" role="dialog" aria-modal="true" aria-labelledby="obTitle">
+  <div class="ob-box">
+    <div class="ob-ic" id="obIc"></div>
+    <h2 id="obTitle"></h2>
+    <p id="obText"></p>
+    <div class="ob-dots" id="obDots"></div>
+    <div class="ob-btns">
+      <button id="obSkip" type="button" onclick="obClose()">略過</button>
+      <button id="obNext" type="button" onclick="obNext()">下一步</button>
     </div>
   </div>
 </div>

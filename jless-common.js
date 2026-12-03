@@ -1045,6 +1045,8 @@ initInstall();
 
 J.search={open:openSearch,entries:entries,locate:locate,clear:clearHits};
 J.quick={open:openQuickAdd};
+/* 供行內 onclick 使用（首頁今日卡等動態產生的按鈕） */
+window.openQuickAdd=openQuickAdd;
 J.draft=draft;
 J.swipe={attach:swipe};
 J.rev={bump:bump};
@@ -1134,7 +1136,12 @@ J.trash={snapshot:snapshot,open:openTrash,list:tlist};
 J.notify={enable:enable,schedule:schedule,cancel:cancel,check:check,list:nlist,canTrigger:canTrigger};
 J.badge={set:setBadge};
 J.book={add:voucherBook,remove:voucherUnbook,autoOn:autoBookOn,setAuto:setAutoBook};
-J.util={esc:esc,dateStr:dateStr,today:todayISO,uid:uid,toast:toast,readSafe:readSafe,lsSet:lsSet,lsGet:lsGet};
+/* 輕震動：Android / 支援 Vibration API 的瀏覽器有效；iOS 靜默略過 */
+function haptic(ms){
+  try{ if(navigator.vibrate) navigator.vibrate(ms||8); }catch(e){}
+}
+J.haptic=haptic;
+J.util={esc:esc,dateStr:dateStr,today:todayISO,uid:uid,toast:toast,readSafe:readSafe,lsSet:lsSet,lsGet:lsGet,haptic:haptic};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',autoLocate);
 else autoLocate();
 })();
