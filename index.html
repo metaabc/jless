@@ -206,6 +206,28 @@
     font-size:calc(11px * var(--fs));color:var(--orange);background:none;border-left:none;border-right:none;border-bottom:none;
     width:100%;text-align:left;cursor:pointer;min-height:28px}
   .hero-note .ar{margin-left:auto;color:var(--muted)}
+  /* ===== 關注：跨應用置頂內容，分頁瀏覽 ===== */
+  .pin-card{margin:10px 0 0;padding:10px 12px;background:var(--panel);border:1px solid var(--line);
+    border-radius:var(--r-lg);box-shadow:var(--e1)}
+  .pin-tabs{display:flex;gap:2px;background:var(--line2);border-radius:var(--r-sm);padding:2px}
+  .pin-tabs button{flex:1;min-height:30px;border:none;background:transparent;border-radius:calc(var(--r-sm) - 2px);
+    font-size:calc(11.5px * var(--fs));font-weight:500;color:var(--ink2);cursor:pointer;
+    display:flex;align-items:center;justify-content:center;gap:4px}
+  .pin-tabs button.on{background:var(--panel);color:var(--accent);box-shadow:var(--e1)}
+  .pin-tabs button i{font-style:normal;font-size:calc(10px * var(--fs));color:var(--muted);font-variant-numeric:tabular-nums}
+  .pin-tabs button.on i{color:var(--accent)}
+  .pin-body{margin-top:8px}
+  .pin-row{display:flex;align-items:center;gap:8px;min-height:34px;text-decoration:none;color:inherit;
+    border-top:1px solid var(--line2)}
+  .pin-row:first-child{border-top:none}
+  .pin-row .pt{flex:1;min-width:0;font-size:calc(12.5px * var(--fs));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pin-row .pm{flex:0 0 auto;font-size:calc(10.5px * var(--fs));color:var(--muted)}
+  .pin-empty{font-size:calc(11.5px * var(--fs));color:var(--muted);padding:5px 2px;line-height:1.6}
+  .pin-thumbs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+  .pin-thumbs::-webkit-scrollbar{display:none}
+  .pin-thumbs a{flex:0 0 auto;width:52px;height:52px;border-radius:10px;overflow:hidden;background:var(--line2);display:block;border:1px solid var(--line)}
+  .pin-thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+
   /* 週回顧 */
   .review{margin:0 0 10px;padding:14px 16px;border-radius:var(--r-lg);border:1px solid var(--accent-line);
     background:var(--accent-soft);position:relative}
@@ -419,6 +441,7 @@
       <div class="chips" id="chips"></div>
       <div id="reviewBox"></div>
       <div id="focusBox"></div>
+      <div id="pinBox"></div>
       <div id="digestBox"></div>
       <div class="sec-title">
         <h2>應用</h2>
@@ -795,13 +818,13 @@ function homeCardHTML(a){
   const grip = `<span class="grip" title="拖動排序" aria-label="拖動排序">⋮⋮</span>`;
   const pd = `onpointerdown="if(window.homeSorting)startDrag(event,'${a.file}')"`;
   if(layout === 'list'){
-    return `<a class="card list" href="${a.file}" target="_blank" rel="noopener" onclick="markFromHome();if(window.homeSorting){event.preventDefault();return false;}" ${pd} data-f="${a.file}">
+    return `<a class="card list" href="${a.file}" rel="noopener" onclick="markFromHome();if(window.homeSorting){event.preventDefault();return false;}" ${pd} data-f="${a.file}">
       ${icHTML(a.icon,21)}
       <div class="txt"><div class="nm">${a.name}</div><div class="xarea">${appExtra(a.file)}</div></div>
       ${grip}
     </a>`;
   }
-  return `<a class="card" href="${a.file}" target="_blank" rel="noopener" onclick="markFromHome();if(window.homeSorting){event.preventDefault();return false;}" ${pd} data-f="${a.file}">
+  return `<a class="card" href="${a.file}" rel="noopener" onclick="markFromHome();if(window.homeSorting){event.preventDefault();return false;}" ${pd} data-f="${a.file}">
     ${icHTML(a.icon)}
     <div class="nm">${a.name}</div>
     <div class="xarea">${appExtra(a.file)}</div>
@@ -1127,14 +1150,6 @@ function renderFocus(){
   var note='';
   if(lateCount>1){
     note='<button type="button" class="hero-note" onclick="completeAllOverdue()">'+ico('check',15)+'一鍵完成 '+lateCount+' 筆逾期<span class="ar">›</span></button>';
-  }else{
-    var need=false,days=0;
-    try{
-      var meta=JLessBackup.meta(),last=+meta.lastExport||0;
-      days=last?Math.floor((Date.now()-last)/864e5):-1;
-      need=(days<0||days>=7);
-    }catch(e){}
-    if(need)note='<button type="button" class="hero-note" onclick="quickBackup()">'+ico('wallet',15)+(days<0?'尚未備份 · 立即備份':('備份已 '+days+' 日 · 立即備份'))+'<span class="ar">›</span></button>';
   }
 
   box.innerHTML='<div class="hero">'+head+(pills?'<div class="hero-pills">'+pills+'</div>':'')+rows+stats+acts+note+'</div>';
@@ -1178,9 +1193,75 @@ function renderDigest(){
     '<span style="font-size:calc(11px * var(--fs));color:var(--muted);margin-left:auto">'+items.length+' 項</span></div>'+
     rows+'</div>';
 }
+/* ===== 關注：跨應用置頂內容（待辦／相片／筆記） ===== */
+var _pinTab='todo';
+function pinData(){
+  var out={todo:[],photo:[],note:[]};
+  var td=readJSON('jless_todo_v1');
+  if(td&&Array.isArray(td.lists))td.lists.forEach(function(l){
+    (l.tasks||[]).forEach(function(t){ if(t&&t.pin)out.todo.push({id:t.id,title:t.title||'待辦',due:t.due||''}); });
+  });
+  var nt=readJSON('jless_note_v1');
+  if(nt&&Array.isArray(nt.lists))nt.lists.forEach(function(l){
+    (l.notes||[]).forEach(function(n){ if(n&&n.pin)out.note.push({id:n.id,title:n.title||'筆記'}); });
+  });
+  var al=readJSON('jless_album_v1');
+  if(al&&Array.isArray(al.photos))al.photos.forEach(function(p){ if(p&&p.fav)out.photo.push({id:p.id,name:p.name||'相片',data:p.data||''}); });
+  return out;
+}
+function pinEmpty(t){return '<div class="pin-empty">'+t+'</div>';}
+function renderPins(){
+  var box=document.getElementById('pinBox'); if(!box) return;
+  var d=pinData();
+  var tabs=[{k:'todo',n:'待辦',c:d.todo.length},{k:'photo',n:'相片',c:d.photo.length},{k:'note',n:'筆記',c:d.note.length}];
+  if(!d[_pinTab]||!d[_pinTab].length){
+    var f=tabs.filter(function(x){return x.c>0;})[0];
+    if(f)_pinTab=f.k;
+  }
+  var body='';
+  if(_pinTab==='todo'){
+    body=d.todo.length?d.todo.slice(0,3).map(function(t){
+      var m=t.due?(t.due<isoToday()?'逾期':(t.due===isoToday()?'今天':t.due.slice(5))):'';
+      return '<a class="pin-row" href="todo.html" onclick="markFromHome()"><span class="pt">'+hEsc(t.title)+'</span><span class="pm">'+m+'</span></a>';
+    }).join(''):pinEmpty('在待辦項目按「置頂」，就會出現在這裡');
+  }else if(_pinTab==='note'){
+    body=d.note.length?d.note.slice(0,3).map(function(n){
+      return '<a class="pin-row" href="note.html" onclick="markFromHome()"><span class="pt">'+hEsc(n.title)+'</span><span class="pm">›</span></a>';
+    }).join(''):pinEmpty('在筆記按「置頂」，就會出現在這裡');
+  }else{
+    body=d.photo.length?'<div class="pin-thumbs">'+d.photo.slice(0,8).map(function(p){
+      return '<a href="album.html" onclick="markFromHome()" aria-label="'+hEsc(p.name)+'">'+
+        (p.data?'<img src="'+p.data+'" alt="">':'<img data-pid="'+hEsc(p.id)+'" alt="">')+'</a>';
+    }).join('')+'</div>':pinEmpty('在相簿按 ♡ 加入喜愛，就會出現在這裡');
+  }
+  box.innerHTML='<div class="pin-card"><div class="pin-tabs" role="tablist">'+
+    tabs.map(function(t){
+      return '<button type="button" role="tab" aria-selected="'+(_pinTab===t.k)+'" class="'+(_pinTab===t.k?'on':'')+'" onclick="setPinTab(\''+t.k+'\')">'+t.n+'<i>'+t.c+'</i></button>';
+    }).join('')+'</div><div class="pin-body">'+body+'</div></div>';
+  if(_pinTab==='photo')pinPhotoHydrate(box);
+}
+function setPinTab(k){ _pinTab=k; renderPins(); }
+function pinPhotoHydrate(root){
+  var imgs=[].slice.call(root.querySelectorAll('img[data-pid]'));
+  if(!imgs.length)return;
+  try{
+    var req=indexedDB.open('jless_album_db');
+    req.onerror=function(){};
+    req.onsuccess=function(){
+      var db=req.result;
+      if(!db.objectStoreNames.contains('photos'))return;
+      var st=db.transaction('photos','readonly').objectStore('photos');
+      imgs.forEach(function(im){
+        var g=st.get(im.getAttribute('data-pid'));
+        g.onsuccess=function(){ if(g.result&&g.result.data)im.src=g.result.data; };
+      });
+    };
+  }catch(e){}
+}
 function renderHome(){
   renderReview();
   renderFocus();
+  renderPins();
   renderDigest();
   const list = orderedHomeList();
   document.getElementById('homeCount').textContent = list.length + ' 個';
@@ -1694,9 +1775,9 @@ startBackupRemind();
 try{
   if(new URLSearchParams(location.search).get('search')==='1')setTimeout(function(){JLess.search.open();},120);
 }catch(e){}
-window.addEventListener('jless:data',function(){renderFocus();renderDigest();});
+window.addEventListener('jless:data',function(){renderFocus();renderPins();renderDigest();});
 window.addEventListener('storage',function(e){
-  if(e&&/jless_todo|habit_checkin|jless_quickbook|jless_member|coupon_book|flashcard/.test(e.key||'')){renderFocus();renderDigest();}
+  if(e&&/jless_todo|habit_checkin|jless_quickbook|jless_member|coupon_book|flashcard|jless_note|jless_album/.test(e.key||'')){renderFocus();renderPins();renderDigest();}
 });
 obMaybe();
 </script>

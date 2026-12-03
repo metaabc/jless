@@ -737,53 +737,9 @@ function openQuickAdd(type){
   /* 在 setTab 之後讀回草稿，避免「上次金額」預設值覆蓋未送出的輸入 */
   dq=draft('quick',['jqText','jqAmt','jqNote']);
 }
-function mountQuickAdd(){
-  var cur=fileOf();
-  if(!APP_FILES[cur])return;
-  /* 首頁用底部導覽中央的「＋」，避免浮動鍵遮住卡片 */
-  if(cur==='index.html')return;
-  if(document.getElementById('jAddFab'))return;
-  var b=document.createElement('button');
-  b.id='jAddFab';b.type='button';b.setAttribute('aria-label','快速新增');b.textContent='＋';
-  b.style.cssText='position:fixed;left:14px;bottom:calc(env(safe-area-inset-bottom) + 80px);width:50px;height:50px;border-radius:16px;'+
-    'border:none;background:var(--accent);color:#fff;font-size:26px;font-weight:400;line-height:1;cursor:pointer;z-index:70;'+
-    'box-shadow:0 6px 18px rgba(120,60,80,.32);display:flex;align-items:center;justify-content:center;padding:0 0 3px;'+
-    'transition:opacity .18s,transform .18s';
-  b.onclick=function(){openQuickAdd();};
-  document.body.appendChild(b);
-
-  /* 任何彈層（輸入面板／詳情／選單）打開時自動隱藏，避免蓋住面板內容 */
-  function overlayOpen(){
-    var vw=window.innerWidth||390,vh=window.innerHeight||800,min=vw*vh*0.45;
-    var cand=document.querySelectorAll('[id*="Mask"],[class*="mask"],[class*="sheet"],[class*="modal"],[class*="drawer"]');
-    for(var i=0;i<cand.length;i++){
-      var el=cand[i];
-      if(el===b||el.contains(b))continue;
-      var cs;try{cs=getComputedStyle(el);}catch(e){continue;}
-      if(!cs||cs.display==='none'||cs.visibility==='hidden'||cs.opacity==='0')continue;
-      var r=el.getBoundingClientRect();
-      /* 只算「真正落在畫面內」的面積（關閉中的面板可能只是移出畫面） */
-      var visW=Math.min(r.right,vw)-Math.max(r.left,0), visH=Math.min(r.bottom,vh)-Math.max(r.top,0);
-      if(visW>0&&visH>0&&visW*visH>=min)return true;
-    }
-    return false;
-  }
-  var last=null;
-  function sync(){
-    var o=overlayOpen();
-    if(o===last)return;
-    last=o;
-    b.style.opacity=o?'0':'1';
-    b.style.transform=o?'scale(.86)':'none';
-    b.style.pointerEvents=o?'none':'auto';
-  }
-  var tk=null;
-  function queue(){if(tk)return;tk=setTimeout(function(){tk=null;sync();},120);}
-  try{new MutationObserver(queue).observe(document.body,{attributes:true,subtree:true,attributeFilter:['class','style']});}catch(e){}
-  window.setInterval(sync,1200);
-  sync();
-}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountQuickAdd);else mountQuickAdd();
+/* v4.5：子頁不再掛浮動「＋」——它會遮住列表內容與點擊。
+   新增入口改由各應用自己的按鈕，以及首頁底部導覽中央的「＋」提供。 */
+function mountQuickAdd(){ /* 已停用 */ }
 
 /* ---------- 返回首頁（同頁導航時顯示） ---------- */
 function mountBack(){
@@ -794,13 +750,15 @@ function mountBack(){
   if(!fromHome)return;
   var btn=document.createElement('button');
   btn.type='button';btn.setAttribute('aria-label','返回小助手');btn.innerHTML='←';
-  btn.style.cssText='width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--ink2);'+
-    'font-size:17px;line-height:1;cursor:pointer;flex:0 0 auto;display:flex;align-items:center;justify-content:center;padding:0 0 2px';
+  btn.style.cssText='width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--ink2);'+
+    'font-size:19px;line-height:1;cursor:pointer;flex:0 0 auto;display:flex;align-items:center;justify-content:center;'+
+    'padding:0 0 2px;margin-right:8px;-webkit-tap-highlight-color:transparent';
   btn.onclick=function(){
     try{sessionStorage.removeItem('jless_from_home');}catch(e){}
     if(history.length>1)history.back();else location.href='index.html';
   };
-  var bar=document.querySelector('.topbar');
+  /* 優先放進頁面自己的標題列，避免浮動鍵遮住標題 */
+  var bar=document.querySelector('.topbar')||document.querySelector('header');
   if(bar){bar.insertBefore(btn,bar.firstChild);return;}
   btn.style.position='fixed';
   btn.style.left='10px';

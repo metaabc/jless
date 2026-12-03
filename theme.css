@@ -165,7 +165,7 @@ html[data-mode="dark"] .pbar>i{background:var(--accent)!important}
 :focus-visible{outline:2px solid var(--accent,#c23b6a)!important;outline-offset:2px!important;border-radius:6px}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{box-shadow:0 0 0 3px var(--accent-soft,#fdeaf2)!important}
 /* 浮動鍵最小觸控目標 44px */
-button.jhelp-fab,#jAddFab{min-width:44px;min-height:44px}
+button.jhelp-fab{min-width:44px;min-height:44px}
 
 /* ===== 設計尺度 v4.4 =====
    圓角 4 級、間距 4 的倍數、字階 6 級、3 級高度、3 段時長。
