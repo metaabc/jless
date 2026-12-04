@@ -127,10 +127,12 @@ body{
 .mcard .nm{font-size:calc(14px * var(--fs));font-weight:700;line-height:1.35;display:flex;align-items:center;gap:5px}
 .mcard .nm span.t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mcard .rg{font-size:10.5px;color:var(--muted);margin-top:2px;display:flex;align-items:center;gap:4px}
-.mcard .bal{font-size:calc(21px * var(--fs));font-weight:800;color:var(--accent);margin-top:9px;line-height:1.1;
+.mcard .nm .rg2{margin-left:auto;flex:0 1 auto;min-width:0;max-width:52%;font-size:calc(10px * var(--fs));
+  font-weight:500;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mcard .bal{font-size:calc(21px * var(--fs));font-weight:800;color:var(--accent);margin-top:7px;line-height:1.1;
   letter-spacing:-.4px}
 .mcard .bal.zero{color:var(--muted)}
-.mcard .bal.neg{color:#c0392b}
+.mcard .bal.neg{color:var(--red)}
 .mcard .meta{font-size:10.5px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mcard .pin{position:absolute;top:9px;right:9px;font-size:11px;opacity:.75;z-index:1}
 
@@ -142,13 +144,13 @@ body{
 .ly-list .mthumb img{width:100%;height:100%;object-fit:cover}
 .ly-list .mtxt{flex:1;min-width:0}
 .ly-list .bal{margin-top:2px;font-size:calc(17px * var(--fs))}
-.ly-list .rg{margin-top:1px}
+
 
 /* 緊湊佈局 */
 .ly-compact .mcard{padding:9px 9px 8px;border-radius:13px}
 .ly-compact .mcard::before{height:2px}
 .ly-compact .nm{font-size:calc(11.5px * var(--fs))}
-.ly-compact .rg{display:none}
+.ly-compact .rg,.ly-compact .nm .rg2{display:none}
 .ly-compact .bal{font-size:calc(15px * var(--fs));margin-top:5px}
 .ly-compact .meta{display:none}
 .ly-compact .pin{display:none}
@@ -215,6 +217,9 @@ nav.bottombar .bb.primary{color:var(--accent)}
 @keyframes up{from{transform:translateY(22px);opacity:.6}to{transform:none;opacity:1}}
 .sheet .sh{display:flex;align-items:center;gap:10px;margin-bottom:14px}
 .sheet .sh h3{margin:0;font-size:calc(17px * var(--fs));font-weight:700;flex:1}
+.pbadge{flex:0 0 auto;font-size:calc(11px * var(--fs));font-weight:700;color:var(--accent);
+  background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:999px;
+  padding:3px 9px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .sheet .x{width:32px;height:32px;border-radius:10px;border:1px solid var(--line);background:var(--panel);
   color:var(--muted);font-size:16px;cursor:pointer;flex:0 0 auto}
 .hint{font-size:11.5px;color:var(--muted);line-height:1.7}
@@ -252,6 +257,7 @@ textarea.inp{resize:vertical;min-height:64px}
 .balbox .amt{font-size:calc(33px * var(--fs));font-weight:800;letter-spacing:-.8px;line-height:1.15;margin-top:3px}
 .balbox .split{display:flex;gap:16px;margin-top:11px;font-size:11.5px;opacity:.92;flex-wrap:wrap}
 .balbox .split b{font-size:13px;font-weight:700}
+.balbox .split i{font-style:normal;font-size:10.5px;opacity:.82;margin-left:4px}
 /* 深色：餘額卡加暗罩並拉高小字對比，避免亮粉底上白字看不清 */
 html[data-mode="dark"] .balbox{
   background:linear-gradient(135deg,rgba(0,0,0,.20),rgba(0,0,0,.38)),
@@ -305,6 +311,9 @@ html[data-mode="dark"] .balbox .split{opacity:1}
 .txlist{margin-top:6px}
 .txhead{display:flex;align-items:center;justify-content:space-between;margin:16px 0 8px}
 .txhead h5{margin:0;font-size:13px;font-weight:700;color:var(--ink2)}
+.morebtn{width:100%;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--panel);
+  color:var(--ink2);font-family:inherit;font-size:calc(13px * var(--fs));font-weight:600;cursor:pointer;margin-top:2px}
+.morebtn:active{background:var(--line2)}
 .txrow{display:flex;align-items:center;gap:11px;padding:11px 12px;border:1px solid var(--line);
   border-radius:13px;background:var(--panel);margin-bottom:8px}
 .txrow .ti{width:34px;height:34px;border-radius:10px;flex:0 0 34px;display:flex;align-items:center;
@@ -404,6 +413,7 @@ html[data-mode="dark"] .balbox .split{opacity:1}
   <div class="sheet">
     <div class="sh">
       <h3>會員詳情</h3>
+      <span class="pbadge" id="dPtsBadge" style="display:none"></span>
       <button class="x" onclick="closeDetail()">✕</button>
     </div>
     <div id="detailBody"></div>
@@ -580,6 +590,7 @@ var editId=null;       /* 正在編輯的會員 id；null=新增 */
 var editCard='';       /* 編輯中的卡圖 dataURL */
 var detailId=null;     /* 詳情中的會員 id */
 var _ptsOpen=false;    /* 積分面板是否展開（預設收起） */
+var _txAll=false;      /* 記錄是否全部展開（預設只顯示 5 筆） */
 var txMid=null;        /* 交易中的會員 id */
 var txType='topup';
 var txAmt=null;        /* 已選快捷金額 */
@@ -799,19 +810,17 @@ function memberCardHTML(m){
   var act=selMode?'toggleSel(\''+m.id+'\')':'openDetail(\''+m.id+'\')';
   var check=selMode?'<div class="mcheck">✓</div>':'';
   var open='<div class="mcard'+(on?' sel':'')+'" onclick="'+act+'">'+check;
+  var nmRow='<div class="nm"><span class="t">'+esc(m.name)+'</span>'+
+    '<span class="rg2">📍 '+esc(regionName(m.regionId))+'</span></div>';
   if(S.cfg.layout==='list'){
     return open+
       '<div class="mthumb">'+(m.card?'<img src="'+m.card+'" alt="">':'🏪')+'</div>'+
-      '<div class="mtxt">'+
-        '<div class="nm"><span class="t">'+esc(m.name)+'</span></div>'+
-        '<div class="rg">📍 '+esc(regionName(m.regionId))+'</div>'+
+      '<div class="mtxt">'+nmRow+
         '<div class="bal '+cls+'">'+money(b.total)+'</div>'+
       '</div></div>';
   }
   return open+
-    '<div class="inner">'+
-      '<div class="nm"><span class="t">'+esc(m.name)+'</span></div>'+
-      '<div class="rg">📍 '+esc(regionName(m.regionId))+'</div>'+
+    '<div class="inner">'+nmRow+
       '<div class="bal '+cls+'">'+money(b.total)+'</div>'+
       '<div class="meta">'+metaTxt+'</div>'+
     '</div></div>';
@@ -1227,7 +1236,7 @@ function delMember() {
 /* ---------- 詳情 ---------- */
 function openDetail(id){
   var m=memberById(id);if(!m)return;
-  if(detailId!==id)_ptsOpen=false;
+  if(detailId!==id){_ptsOpen=false;_txAll=false;}
   detailId=id;
   /* 預先解碼卡圖，令「分享圖片」幾乎即時 */
   if(m.card)loadImage(m.card,function(){});
@@ -1257,8 +1266,8 @@ function renderDetail(){
   h+='<div class="balbox">'+
       '<div class="lab">目前餘額</div>'+
       '<div class="amt">'+money(b.total)+'</div>'+
-      '<div class="split"><span>充值本金 <b>'+money(b.top)+'</b></span>'+
-        '<span>贈送 <b>'+money(b.bonus)+'</b></span>'+
+      '<div class="split"><span>本金 <b>'+money(b.top)+'</b>'+
+          (b.bonus>0?'<i>＋贈送 '+money(b.bonus)+'</i>':'')+'</span>'+
         '<span>已消費 <b>'+money(b.spent)+'</b></span></div>'+
       (S.cfg.lowBal>0&&b.total<=S.cfg.lowBal?'<div class="lowbal">⚠️ 餘額低於提示值 '+money(S.cfg.lowBal)+'，可考慮充值</div>':'')+
      '</div>';
@@ -1324,7 +1333,8 @@ function renderDetail(){
   if(!list.length){
     h+='<div class="hint" style="padding:14px 0">還沒有充值或消費記錄。按上面「＋ 充值」開始。</div>';
   }else{
-    h+='<div class="txlist">'+list.map(function(t){
+    var shown=(_txAll||list.length<=5)?list:list.slice(0,5);
+    h+='<div class="txlist">'+shown.map(function(t){
       var isIn=t.type==='topup';
       var sub=[];
       sub.push(fmtDate(t.date));
@@ -1338,11 +1348,28 @@ function renderDetail(){
         '<button class="del" onclick="delTx(\''+t.id+'\')" title="刪除">🗑</button>'+
       '</div>';
     }).join('')+'</div>';
+    if(list.length>5){
+      h+='<button type="button" class="morebtn" onclick="toggleTxAll()">'+
+        (_txAll?'收起記錄':'查看全部（'+list.length+' 筆）')+'</button>';
+    }
+  }
+  var bd=document.getElementById('dPtsBadge');
+  if(bd){
+    if(hasPts){bd.textContent=p.total+' 分';bd.style.display='';}
+    else{bd.textContent='';bd.style.display='none';}
   }
   var sheet=document.querySelector('#detailMask .sheet');
   var st=sheet?sheet.scrollTop:0;
   document.getElementById('detailBody').innerHTML=h;
   if(sheet)sheet.scrollTop=st;
+}
+function toggleTxAll(){
+  _txAll=!_txAll;
+  renderDetail();
+  if(_txAll){
+    var sheet=document.querySelector('#detailMask .sheet');
+    if(sheet)sheet.scrollTop=sheet.scrollHeight;
+  }
 }
 function togglePts(){
   _ptsOpen=!_ptsOpen;
