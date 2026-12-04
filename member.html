@@ -253,6 +253,23 @@ textarea.inp{resize:vertical;min-height:64px}
 .balbox .split{display:flex;gap:16px;margin-top:11px;font-size:11.5px;opacity:.92;flex-wrap:wrap}
 .balbox .split b{font-size:13px;font-weight:700}
 
+.ptbox{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:12px}
+.ptbox .prow{display:flex;align-items:center;gap:8px}
+.ptbox .plab{font-size:calc(11.5px * var(--fs));color:var(--muted);font-weight:600}
+.ptbox .pval{margin-left:auto;font-size:calc(22px * var(--fs));font-weight:800;line-height:1.1;color:var(--accent);font-variant-numeric:tabular-nums}
+.ptbox .psub{font-size:calc(11px * var(--fs));color:var(--muted);margin-top:2px}
+.pacts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.pacts button{min-height:44px;border-radius:11px;font-size:calc(13px * var(--fs));font-weight:600;cursor:pointer;
+  border:1px solid var(--line);background:var(--panel);color:var(--ink2)}
+.pacts button.padd{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent)}
+.plist{margin-top:8px;border-top:1px dashed var(--line);padding-top:4px}
+.prow2{display:flex;align-items:center;gap:8px;font-size:calc(12px * var(--fs));padding:4px 0}
+.prow2 .pn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink2)}
+.prow2 .pv{font-weight:700;font-variant-numeric:tabular-nums}
+.prow2 .pv.add{color:var(--green)}
+.prow2 .pv.use{color:var(--red)}
+.prow2 .pdel{border:none;background:none;color:var(--muted);font-size:12px;cursor:pointer;padding:4px 2px}
+
 .quick{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:14px}
 .quick button{padding:14px;border-radius:14px;font-size:calc(14px * var(--fs));font-weight:700;
   border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;display:flex;
@@ -533,7 +550,7 @@ textarea.inp{resize:vertical;min-height:64px}
 <script src="help.js"></script>
 <script>
 var KEY='jless_member_v1';
-var S={v:1,regions:[],members:[],txns:[],cfg:{layout:'card',sort:'recent'}};
+var S={v:1,regions:[],members:[],txns:[],ptxns:[],cfg:{layout:'card',sort:'recent'}};
 var curRegion='all';
 var editId=null;       /* 正在編輯的會員 id；null=新增 */
 var editCard='';       /* 編輯中的卡圖 dataURL */
@@ -574,7 +591,7 @@ function toast(msg){
 
 /* ---------- 資料 ---------- */
 function normalize(d){
-  var o={v:1,regions:[],members:[],txns:[],cfg:{layout:'card',sort:'recent',region:''}};
+  var o={v:1,regions:[],members:[],txns:[],ptxns:[],cfg:{layout:'card',sort:'recent',region:''}};
   if(!d||typeof d!=='object')d={};
   if(Array.isArray(d.regions))o.regions=d.regions.filter(function(r){return r&&r.id;}).map(function(r){
     return {id:String(r.id),name:String(r.name||'未命名地區').slice(0,20),ts:+r.ts||Date.now()};
@@ -603,6 +620,17 @@ function normalize(d){
       date:String(t.date||todayStr()).slice(0,10),
       note:String(t.note||'').slice(0,60),
       qbId:String(t.qbId||''),
+      ts:+t.ts||Date.now()
+    };
+  });
+  if(Array.isArray(d.ptxns))o.ptxns=d.ptxns.filter(function(t){return t&&t.id;}).map(function(t){
+    return {
+      id:String(t.id),
+      mid:String(t.mid||''),
+      type:(t.type==='use'?'use':'add'),
+      amt:Math.max(0,Math.round(+t.amt||0)),
+      date:String(t.date||todayStr()).slice(0,10),
+      note:String(t.note||'').slice(0,60),
       ts:+t.ts||Date.now()
     };
   });
@@ -662,6 +690,20 @@ function calcBalance(mid){
     if(t.date&&t.date>lastDate)lastDate=t.date;
   });
   return {top:top,bonus:bonus,spent:spent,total:top+bonus-spent,last:last,lastDate:lastDate};
+}
+
+/* 積分：累加／已用，獨立於金額交易，避免影響餘額 */
+function calcPoints(mid){
+  var add=0,use=0;
+  (S.ptxns||[]).forEach(function(t){
+    if(!t||t.mid!==mid)return;
+    if(t.type==='use')use+=t.amt;else add+=t.amt;
+  });
+  return {add:add,use:use,total:add-use};
+}
+function ptsOf(mid){
+  return (S.ptxns||[]).filter(function(t){return t&&t.mid===mid;})
+    .sort(function(a,b){return (b.date||'').localeCompare(a.date||'')||(b.ts||0)-(a.ts||0);});
 }
 
 /* ---------- 地區 ---------- */
@@ -726,7 +768,8 @@ function renderMembers(){
 function memberCardHTML(m){
   var b=calcBalance(m.id);
   var cls=b.total>0?'':(b.total<0?'neg':'zero');
-  var metaTxt='累計充值 '+money(b.top);
+  var p=calcPoints(m.id);
+  var metaTxt='累計充值 '+money(b.top)+(p.total?' · 積分 '+p.total:'');
   var on=selMode&&!!selIds[m.id];
   var act=selMode?'toggleSel(\''+m.id+'\')':'openDetail(\''+m.id+'\')';
   var check=selMode?'<div class="mcheck">✓</div>':'';
@@ -1193,6 +1236,21 @@ function renderDetail(){
         '<span>已消費 <b>'+money(b.spent)+'</b></span></div>'+
       (S.cfg.lowBal>0&&b.total<=S.cfg.lowBal?'<div class="lowbal">⚠️ 餘額低於提示值 '+money(S.cfg.lowBal)+'，可考慮充值</div>':'')+
      '</div>';
+  var p=calcPoints(m.id),pall=ptsOf(m.id),plist=pall.slice(0,3);
+  h+='<div class="ptbox">'+
+      '<div class="prow"><span class="plab">積分</span><span class="pval num">'+p.total+'</span></div>'+
+      '<div class="psub">累積 +'+p.add+' · 已用 '+p.use+'</div>'+
+      '<div class="pacts">'+
+        '<button type="button" class="padd" onclick="openPts(\''+m.id+'\',\'add\')">＋ 加積分</button>'+
+        '<button type="button" onclick="openPts(\''+m.id+'\',\'use\')">－ 用積分</button>'+
+      '</div>'+
+      (plist.length?'<div class="plist">'+plist.map(function(t){
+        var isAdd=t.type!=='use';
+        return '<div class="prow2"><span class="pn">'+fmtDate(t.date)+(t.note?' · '+esc(t.note):'')+'</span>'+
+          '<span class="pv '+(isAdd?'add':'use')+'">'+(isAdd?'+':'−')+t.amt+'</span>'+
+          '<button class="pdel" type="button" aria-label="刪除積分記錄" onclick="delPts(\''+t.id+'\')">✕</button></div>';
+      }).join('')+(pall.length>3?'<div class="psub" style="text-align:right">另有 '+(pall.length-3)+' 筆較早記錄</div>':'')+'</div>':'')+
+    '</div>';
   h+='<div class="quick">'+
       '<button class="t1" onclick="openTx(\''+m.id+'\',\'topup\')">＋ 充值</button>'+
       '<button class="t2" onclick="openTx(\''+m.id+'\',\'spend\')">－ 消費</button>'+
@@ -1317,7 +1375,7 @@ function pickAmt(v){
 }
 function closeTx(){
   document.getElementById('txMask').classList.remove('show');
-  txMid=null;txAmt=null;
+  txMid=null;txAmt=null;ptsMid=null;
 }
 function saveTx(){
   if(!txMid)return;
@@ -1352,6 +1410,56 @@ function saveTx(){
   renderMembers();renderRegions();
   if(detailId===mid)renderDetail();
   toast(txType==='topup'?'已記錄充值 '+money(amt+(bonus||0)):'已記錄消費 '+money(amt));
+}
+
+/* ---------- 積分 ---------- */
+var ptsMid=null,ptsType='add';
+function openPts(mid,type){
+  var m=memberById(mid);if(!m)return;
+  ptsMid=mid;ptsType=type;
+  document.getElementById('txTitle').textContent=(type==='add'?'加積分 — ':'用積分 — ')+m.name;
+  var p=calcPoints(mid);
+  var h='';
+  h+='<div class="field" style="margin-top:0"><label>'+(type==='add'?'新增積分':'使用積分')+'</label>'+
+     '<input class="inp" id="txAmt" type="number" inputmode="numeric" min="1" step="1" placeholder="輸入積分數量"></div>';
+  h+='<div class="hint">目前積分 <b>'+p.total+'</b>'+(type==='use'?'，使用後會即時扣減。':'，記錄後即時累加。')+'</div>';
+  h+='<div class="field"><label>日期</label><input class="inp" id="txDate" type="date" value="'+todayStr()+'"></div>';
+  h+='<div class="field"><label>備註（可選）</label><input class="inp" id="txNote" placeholder="例如：生日雙倍、兌換禮品" maxlength="60"></div>';
+  h+='<button class="btn primary wide" onclick="savePts()">'+(type==='add'?'確認加積分':'確認用積分')+'</button>';
+  document.getElementById('txBody').innerHTML=h;
+  document.getElementById('txMask').classList.add('show');
+  setTimeout(function(){var el=document.getElementById('txAmt');if(el)el.focus();},80);
+}
+function savePts(){
+  if(!ptsMid)return;
+  var el=document.getElementById('txAmt');
+  var amt=Math.round(parseFloat(el.value));
+  if(!(amt>0)){toast('請輸入正確積分');el.focus();return;}
+  var date=document.getElementById('txDate').value||todayStr();
+  var note=document.getElementById('txNote').value.trim();
+  if(ptsType==='use'){
+    var p=calcPoints(ptsMid);
+    if(amt>p.total){
+      if(!confirm('使用 '+amt+' 分超過目前積分 '+p.total+'，仍要記錄嗎？'))return;
+    }
+  }
+  S.ptxns=S.ptxns||[];
+  S.ptxns.push({id:uid(),mid:ptsMid,type:ptsType,amt:amt,date:date,note:note,ts:Date.now()});
+  save();
+  var mid=ptsMid;
+  closeTx();
+  renderMembers();
+  if(detailId===mid)renderDetail();
+  if(window.JLess&&JLess.haptic)JLess.haptic(10);
+  toast(ptsType==='add'?'已加 '+amt+' 分':'已用 '+amt+' 分');
+}
+function delPts(id){
+  var t=(S.ptxns||[]).find(function(x){return x.id===id;});if(!t)return;
+  if(window.JLess&&JLess.undoDelete)JLess.undoDelete([KEY],'積分記錄','已刪除這筆積分');
+  S.ptxns=(S.ptxns||[]).filter(function(x){return x.id!==id;});
+  save();
+  renderMembers();
+  if(detailId)renderDetail();
 }
 
 /* ---------- 地區管理 ---------- */
@@ -1487,7 +1595,7 @@ function clearAll(){
   if(!confirm('清除全部 '+S.members.length+' 位會員及其記錄？此動作無法復原。'))return;
   if(window.JLess&&JLess.trash&&JLess.trash.snapshot){try{JLess.trash.snapshot(KEY,'清除全部會員資料');}catch(e){}}
   if(selMode)exitSel();
-  S={v:1,regions:S.regions.slice(),members:[],txns:[],cfg:{layout:S.cfg.layout,sort:'recent',region:'',presets:S.cfg.presets,lowBal:S.cfg.lowBal,syncBook:S.cfg.syncBook}};
+  S={v:1,regions:S.regions.slice(),members:[],txns:[],ptxns:[],cfg:{layout:S.cfg.layout,sort:'recent',region:'',presets:S.cfg.presets,lowBal:S.cfg.lowBal,syncBook:S.cfg.syncBook}};
   curRegion=defaultRegionId();
   S.cfg.region=curRegion;
   save();

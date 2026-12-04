@@ -1270,6 +1270,10 @@ document.addEventListener('keydown',function(e){
 
 /* ===== 關注：跨應用置頂內容（待辦／相片／筆記） ===== */
 var _pinTab='todo';
+try{
+  var _pt=localStorage.getItem('jless_pin_tab_v1');
+  if(_pt==='todo'||_pt==='photo'||_pt==='note')_pinTab=_pt;
+}catch(e){}
 function pinData(){
   var out={todo:[],photo:[],note:[]};
   var td=readJSON('jless_todo_v1');
@@ -1315,7 +1319,11 @@ function renderPins(){
     }).join('')+'</div><div class="pin-body">'+body+'</div></div>';
   if(_pinTab==='photo')pinPhotoHydrate(box);
 }
-function setPinTab(k){ _pinTab=k; renderPins(); }
+function setPinTab(k){
+  _pinTab=k;
+  try{localStorage.setItem('jless_pin_tab_v1',k);}catch(e){}
+  renderPins();
+}
 function pinPhotoHydrate(root){
   var imgs=[].slice.call(root.querySelectorAll('img[data-pid]'));
   if(!imgs.length)return;

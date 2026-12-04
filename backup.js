@@ -200,6 +200,7 @@ function mergeMember(cur,inc){
   cur.regions=unionById(cur.regions,inc.regions);
   cur.members=unionById(cur.members,inc.members);
   cur.txns=unionById(cur.txns,inc.txns);
+  cur.ptxns=unionById(cur.ptxns,inc.ptxns);
   return cur;
 }
 function mergeHabit(cur,inc){
