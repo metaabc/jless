@@ -252,12 +252,36 @@ textarea.inp{resize:vertical;min-height:64px}
 .balbox .amt{font-size:calc(33px * var(--fs));font-weight:800;letter-spacing:-.8px;line-height:1.15;margin-top:3px}
 .balbox .split{display:flex;gap:16px;margin-top:11px;font-size:11.5px;opacity:.92;flex-wrap:wrap}
 .balbox .split b{font-size:13px;font-weight:700}
+/* 深色：餘額卡加暗罩並拉高小字對比，避免亮粉底上白字看不清 */
+html[data-mode="dark"] .balbox{
+  background:linear-gradient(135deg,rgba(0,0,0,.20),rgba(0,0,0,.38)),
+             linear-gradient(135deg,var(--accent),var(--accent2));
+  box-shadow:0 6px 20px rgba(0,0,0,.38)}
+html[data-mode="dark"] .balbox .lab,
+html[data-mode="dark"] .balbox .split{opacity:1}
 
-.ptbox{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:12px}
-.ptbox .prow{display:flex;align-items:center;gap:8px}
-.ptbox .plab{font-size:calc(11.5px * var(--fs));color:var(--muted);font-weight:600}
-.ptbox .pval{margin-left:auto;font-size:calc(22px * var(--fs));font-weight:800;line-height:1.1;color:var(--accent);font-variant-numeric:tabular-nums}
-.ptbox .psub{font-size:calc(11px * var(--fs));color:var(--muted);margin-top:2px}
+/* 次要資訊（積分／優惠）收成細列，預設摺叠，不搶主要操作與記錄的版面 */
+.more{background:var(--panel);border:1px solid var(--line);border-radius:14px;margin:0 0 14px;overflow:hidden}
+.mrow{display:flex;align-items:center;gap:8px;width:100%;min-height:46px;padding:0 13px;
+  border:none;border-top:1px solid var(--line2);background:transparent;color:inherit;
+  font-family:inherit;font-size:calc(13px * var(--fs));cursor:pointer;text-align:left;
+  -webkit-tap-highlight-color:transparent}
+.mrow:first-child{border-top:none}
+.mrow:active{background:var(--line2)}
+.mrow .mlab{flex:0 0 auto;color:var(--ink2);font-weight:600}
+.mrow .mval{margin-left:auto;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;
+  font-size:calc(14px * var(--fs))}
+.mrow .mtxt{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  color:var(--ink2);font-size:calc(12.5px * var(--fs))}
+.mrow .mchip{flex:0 0 auto;font-size:calc(10.5px * var(--fs));font-weight:700;padding:2px 7px;
+  border-radius:999px;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
+.mrow .mchip.soon{background:var(--red-bg);color:var(--red)}
+.mrow .mchev{flex:0 0 auto;color:var(--muted);font-size:15px;line-height:1;
+  transition:transform 180ms ease;display:inline-block}
+.mrow[aria-expanded="true"] .mchev{transform:rotate(90deg)}
+.mdet{padding:2px 13px 12px;border-top:1px dashed var(--line)}
+.mdet[hidden]{display:none}
+.mdet .psub{font-size:calc(11px * var(--fs));color:var(--muted);padding-top:8px}
 .pacts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .pacts button{min-height:44px;border-radius:11px;font-size:calc(13px * var(--fs));font-weight:600;cursor:pointer;
   border:1px solid var(--line);background:var(--panel);color:var(--ink2)}
@@ -555,6 +579,7 @@ var curRegion='all';
 var editId=null;       /* 正在編輯的會員 id；null=新增 */
 var editCard='';       /* 編輯中的卡圖 dataURL */
 var detailId=null;     /* 詳情中的會員 id */
+var _ptsOpen=false;    /* 積分面板是否展開（預設收起） */
 var txMid=null;        /* 交易中的會員 id */
 var txType='topup';
 var txAmt=null;        /* 已選快捷金額 */
@@ -1202,6 +1227,7 @@ function delMember() {
 /* ---------- 詳情 ---------- */
 function openDetail(id){
   var m=memberById(id);if(!m)return;
+  if(detailId!==id)_ptsOpen=false;
   detailId=id;
   /* 預先解碼卡圖，令「分享圖片」幾乎即時 */
   if(m.card)loadImage(m.card,function(){});
@@ -1236,21 +1262,7 @@ function renderDetail(){
         '<span>已消費 <b>'+money(b.spent)+'</b></span></div>'+
       (S.cfg.lowBal>0&&b.total<=S.cfg.lowBal?'<div class="lowbal">⚠️ 餘額低於提示值 '+money(S.cfg.lowBal)+'，可考慮充值</div>':'')+
      '</div>';
-  var p=calcPoints(m.id),pall=ptsOf(m.id),plist=pall.slice(0,3);
-  h+='<div class="ptbox">'+
-      '<div class="prow"><span class="plab">積分</span><span class="pval num">'+p.total+'</span></div>'+
-      '<div class="psub">累積 +'+p.add+' · 已用 '+p.use+'</div>'+
-      '<div class="pacts">'+
-        '<button type="button" class="padd" onclick="openPts(\''+m.id+'\',\'add\')">＋ 加積分</button>'+
-        '<button type="button" onclick="openPts(\''+m.id+'\',\'use\')">－ 用積分</button>'+
-      '</div>'+
-      (plist.length?'<div class="plist">'+plist.map(function(t){
-        var isAdd=t.type!=='use';
-        return '<div class="prow2"><span class="pn">'+fmtDate(t.date)+(t.note?' · '+esc(t.note):'')+'</span>'+
-          '<span class="pv '+(isAdd?'add':'use')+'">'+(isAdd?'+':'−')+t.amt+'</span>'+
-          '<button class="pdel" type="button" aria-label="刪除積分記錄" onclick="delPts(\''+t.id+'\')">✕</button></div>';
-      }).join('')+(pall.length>3?'<div class="psub" style="text-align:right">另有 '+(pall.length-3)+' 筆較早記錄</div>':'')+'</div>':'')+
-    '</div>';
+  /* 主要操作緊接餘額：充值／消費是第一訴求 */
   h+='<div class="quick">'+
       '<button class="t1" onclick="openTx(\''+m.id+'\',\'topup\')">＋ 充值</button>'+
       '<button class="t2" onclick="openTx(\''+m.id+'\',\'spend\')">－ 消費</button>'+
@@ -1258,19 +1270,55 @@ function renderDetail(){
   if(m.cardNo){
     h+='<button class="btn wide barcode-btn" onclick="showBarcode(\''+m.id+'\')">▥ 出示會員條碼</button>';
   }
+
+  /* 次要資訊：積分（預設摺叠，點一下才展開）＋ 優惠 */
+  var p=calcPoints(m.id),pall=ptsOf(m.id),plist=pall.slice(0,3);
+  var hasPts=(pall.length>0||p.total!==0);
+  var promoRow='';
   if(m.promo){
-    var pe='';
+    var left=null;
     if(m.promoEnd){
       var d0=new Date();d0.setHours(0,0,0,0);
       var d1=new Date(m.promoEnd+'T00:00:00');
-      var left=Math.round((d1-d0)/864e5);
-      pe='<div class="pexp'+(left<=7?' soon':'')+'">優惠至 '+fmtDate(m.promoEnd)+(left>=0?'（剩 '+left+' 日）':'（已過期）')+'</div>';
+      left=Math.round((d1-d0)/864e5);
     }
-    h+='<div class="promo"><div class="ph">🎁 優惠</div><div class="pt">'+esc(m.promo)+'</div>'+pe+'</div>';
+    var chip='';
+    if(left!==null){
+      chip=left<0?'<span class="mchip soon">已過期</span>'
+        :(left<=7?'<span class="mchip soon">剩 '+left+' 日</span>'
+                 :'<span class="mchip">至 '+fmtDate(m.promoEnd)+'</span>');
+    }
+    promoRow='<button type="button" class="mrow" onclick="closeDetail();openMemberEdit(\''+m.id+'\')">'+
+      '<span class="mlab">🎁 優惠</span>'+
+      '<span class="mtxt">'+esc(m.promo)+'</span>'+chip+
+      '<span class="mchev">›</span></button>';
   }else{
-    h+='<div class="promo empty" onclick="closeDetail();openMemberEdit(\''+m.id+'\')">'+
-        '<div class="ph">🎁 優惠</div><div class="pt">未有記錄，點此新增</div></div>';
+    promoRow='<button type="button" class="mrow" onclick="closeDetail();openMemberEdit(\''+m.id+'\')">'+
+      '<span class="mlab">🎁 優惠</span>'+
+      '<span class="mtxt" style="color:var(--muted)">未有記錄</span>'+
+      '<span class="mchip">新增</span></button>';
   }
+  h+='<div class="more">'+
+      '<button type="button" class="mrow" id="ptRow" aria-expanded="'+(_ptsOpen?'true':'false')+'" aria-controls="ptDet" onclick="togglePts()">'+
+        '<span class="mlab">積分</span>'+
+        '<span class="mval">'+(hasPts?p.total:'—')+'</span>'+
+        '<span class="mchev">›</span>'+
+      '</button>'+
+      '<div class="mdet" id="ptDet"'+(_ptsOpen?'':' hidden')+'>'+
+        '<div class="psub">'+(hasPts?'累積 +'+p.add+' · 已用 '+p.use:'還沒有積分記錄，可手動加減')+'</div>'+
+        '<div class="pacts">'+
+          '<button type="button" class="padd" onclick="openPts(\''+m.id+'\',\'add\')">＋ 加積分</button>'+
+          '<button type="button" onclick="openPts(\''+m.id+'\',\'use\')">－ 用積分</button>'+
+        '</div>'+
+        (plist.length?'<div class="plist">'+plist.map(function(t){
+          var isAdd=t.type!=='use';
+          return '<div class="prow2"><span class="pn">'+fmtDate(t.date)+(t.note?' · '+esc(t.note):'')+'</span>'+
+            '<span class="pv '+(isAdd?'add':'use')+'">'+(isAdd?'+':'−')+t.amt+'</span>'+
+            '<button class="pdel" type="button" aria-label="刪除積分記錄" onclick="delPts(\''+t.id+'\')">✕</button></div>';
+        }).join('')+(pall.length>3?'<div class="psub" style="text-align:right">另有 '+(pall.length-3)+' 筆較早記錄</div>':'')+'</div>':'')+
+      '</div>'+
+      promoRow+
+    '</div>';
   h+='<div class="txhead"><h5>記錄（'+list.length+'）</h5>'+
       '<button class="btn ghost" style="padding:6px 10px;font-size:12px" onclick="closeDetail();openMemberEdit(\''+m.id+'\')">編輯會員</button></div>';
   if(!list.length){
@@ -1291,7 +1339,18 @@ function renderDetail(){
       '</div>';
     }).join('')+'</div>';
   }
+  var sheet=document.querySelector('#detailMask .sheet');
+  var st=sheet?sheet.scrollTop:0;
   document.getElementById('detailBody').innerHTML=h;
+  if(sheet)sheet.scrollTop=st;
+}
+function togglePts(){
+  _ptsOpen=!_ptsOpen;
+  var row=document.getElementById('ptRow'),det=document.getElementById('ptDet');
+  if(!row||!det)return;
+  row.setAttribute('aria-expanded',_ptsOpen?'true':'false');
+  if(_ptsOpen)det.removeAttribute('hidden');else det.setAttribute('hidden','');
+  if(_ptsOpen&&window.JLess&&JLess.haptic)JLess.haptic(6);
 }
 function delTx(id){
   var t=S.txns.find(function(x){return x.id===id;});if(!t)return;
