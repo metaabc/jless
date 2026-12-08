@@ -99,11 +99,12 @@ header{position:sticky;top:0;z-index:20;background:linear-gradient(180deg,rgba(2
 .notes.lv-list{grid-template-columns:1fr}
 .notes .lv-grip{position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:7px;background:rgba(0,0,0,.04);font-size:13px;color:var(--muted)}
 .notes.lv-sorting .note .del{display:none}
+.notes.sel-mode .note .del{display:none}
 .note .sel{position:absolute;top:6px;left:6px;width:22px;height:22px;border-radius:50%;border:2px solid var(--muted);background:rgba(255,255,255,.85);display:none;align-items:center;justify-content:center;font-size:13px;color:#fff;z-index:4}
 .note.sel-on .sel{display:flex;background:#f59e0b;border-color:#f59e0b}
 .notes.sel-mode .note{padding-left:36px}
 .note{break-inside:avoid;background:#fff;border-radius:14px;padding:12px;margin:0 0 12px;box-shadow:0 2px 8px rgba(0,0,0,.08);cursor:pointer;position:relative;border:1px solid rgba(0,0,0,.04)}
-.note .t{font-weight:700;font-size:calc(14px*var(--fs));margin-bottom:4px;word-break:break-word}
+.note .t{font-weight:700;font-size:calc(14px*var(--fs));margin-bottom:4px;word-break:break-word;padding-right:26px}
 .note .b{font-size:calc(13px*var(--fs));color:var(--ink2);white-space:pre-wrap;word-break:break-word}
 .note img{display:block;max-width:100%;max-height:160px;width:auto;height:auto;margin:8px auto 0;border-radius:9px;object-fit:contain}
 .note .cl{margin-top:6px}
@@ -113,8 +114,9 @@ header{position:sticky;top:0;z-index:20;background:linear-gradient(180deg,rgba(2
 .note .cli.done .cb{background:#7bbf8a;border-color:#7bbf8a}
 .note .prog{font-size:calc(11px*var(--fs));color:var(--muted);margin-top:5px;font-weight:600}
 .note .pin-ic{font-size:calc(11px*var(--fs));color:#e0a63a;font-weight:700;margin-bottom:3px}
-.note .del{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:8px;background:rgba(0,0,0,.04);color:var(--muted);display:none;align-items:center;justify-content:center;font-size:14px;cursor:pointer}
-.note:active .del{display:flex}
+.note .del{position:absolute;top:7px;right:7px;width:30px;height:30px;border-radius:50%;background:#fff;border:1px solid rgba(0,0,0,.12);color:#8a7583;box-shadow:0 1px 3px rgba(0,0,0,.06);display:flex;align-items:center;justify-content:center;font-size:14px;line-height:1;opacity:.95;transition:opacity .15s,color .15s,border-color .15s;z-index:3;cursor:pointer}
+.note .del::after{content:'';position:absolute;inset:-7px}
+.note .del:hover,.note .del:active{opacity:1;color:#d14343;border-color:rgba(209,67,67,.35)}
 .empty{text-align:center;color:var(--muted);padding:40px 10px;font-size:calc(13px*var(--fs));line-height:1.7}
 .addbtn{position:fixed;right:16px;bottom:calc(env(safe-area-inset-bottom) + 20px);width:54px;height:54px;border-radius:50%;background:#f59e0b;color:#fff;border:none;font-size:26px;box-shadow:0 6px 18px rgba(0,0,0,.2);cursor:pointer;z-index:25;display:flex;align-items:center;justify-content:center}
 .addbtn:active{transform:scale(.96)}
@@ -157,11 +159,13 @@ header{position:sticky;top:0;z-index:20;background:linear-gradient(180deg,rgba(2
 .listtabs .lt.on{background:#f59e0b;color:#fff;border-color:#f59e0b}
 .listtabs .lt .cx{font-size:13px;opacity:.7}
 .listtabs .add{flex:0 0 auto;width:36px;height:36px;border-radius:50%;border:1px dashed #f59e0b;color:#f59e0b;display:flex;align-items:center;justify-content:center;font-size:20px;cursor:pointer;background:rgba(245,158,11,.08);user-select:none;-webkit-user-select:none}
-.selbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 72px);width:calc(100% - 32px);max-width:528px;background:#fff;border:1px solid rgba(0,0,0,.12);border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.18);display:none;align-items:center;gap:10px;padding:10px 14px;z-index:41}
+.selbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 72px);width:calc(100% - 32px);max-width:528px;background:#fff;border:1px solid rgba(0,0,0,.12);border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.18);display:none;align-items:center;gap:6px;padding:9px 10px;z-index:41}
 .selbar.show{display:flex}
-.selbar button{border:none;border-radius:11px;padding:10px 14px;font-size:calc(14px*var(--fs));font-weight:700;cursor:pointer;background:rgba(0,0,0,.06);color:var(--ink2);user-select:none;-webkit-user-select:none}
+.selbar button{border:none;border-radius:11px;padding:9px 10px;font-size:calc(13px*var(--fs));font-weight:700;cursor:pointer;background:rgba(0,0,0,.06);color:var(--ink2);user-select:none;-webkit-user-select:none;white-space:nowrap;flex:0 0 auto}
 .selbar button.primary{background:#f59e0b;color:#fff}
-.selbar #selCount{font-size:calc(13px*var(--fs));color:var(--ink2);font-weight:600;flex:1}
+.selbar button.danger{background:rgba(209,67,67,.1);color:#d14343}
+.selbar button.danger:active{background:rgba(209,67,67,.2)}
+.selbar #selCount{font-size:calc(12px*var(--fs));color:var(--ink2);font-weight:600;flex:1 1 auto;min-width:0;text-align:center;white-space:nowrap}
 a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,.pc:focus-visible{outline:2px solid #f59e0b;outline-offset:2px}
 </style>
 <script type="application/ld+json">
@@ -230,8 +234,9 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
 <div class="selbar" id="selBar">
   <button onclick="selAll()">全選</button>
   <span id="selCount">已選 0</span>
-  <button class="primary" onclick="openMove()">移動到…</button>
-  <button onclick="exitSel()">完成</button>
+  <button onclick="openMove()">移動</button>
+  <button class="danger" onclick="delSel()">刪除</button>
+  <button class="primary" onclick="exitSel()">完成</button>
 </div>
 
 <div class="mask" id="editMask" onclick="if(event.target===this)closeEditor()">
@@ -257,6 +262,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
     <button class="btn ghost" id="pinToggleBtn" onclick="toggleEditPin()">📌 置頂</button>
     <button class="btn primary" onclick="saveEditor()">儲存</button>
     <button class="btn ghost" onclick="shareNote()">📤 分享筆記</button>
+    <button class="btn danger" id="eDelBtn" onclick="delFromEditor()" style="display:none">🗑 刪除這則筆記</button>
     <button class="btn ghost" onclick="closeEditor()">取消</button>
   </div>
 </div>
@@ -373,7 +379,7 @@ function noteEl(n){
   d.className='note lv-item'+(selMode&&selIds[n.id]?' sel-on':'');
   d.dataset.id=n.id;
   d.style.background=n.color||'#fff';
-  d.innerHTML=inner+'<div class="lv-grip" title="拖動排序">⋮⋮</div><div class="del" onclick="delNote(\''+n.id+'\')">🗑</div>';
+  d.innerHTML=inner+'<div class="lv-grip" title="拖動排序">⋮⋮</div><button type="button" class="del" title="刪除筆記" aria-label="刪除筆記" onclick="event.stopPropagation();delNote(\''+n.id+'\')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9.5 7V4.8h5V7M6.6 7l.7 12.1a1.2 1.2 0 0 0 1.2 1.1h6.9a1.2 1.2 0 0 0 1.2-1.1L17.4 7M10 10.8v5.6M14 10.8v5.6"/></svg></button>';
   d.onclick=function(e){if(window.noteSorting)return;if(e.target.classList.contains('del')||e.target.classList.contains('cli')||e.target.classList.contains('cb'))return;tapNote(n);};
   /* 右滑置頂、左滑刪除（與待辦同一套手勢） */
   if(!selMode&&window.JLess&&JLess.swipe){
@@ -394,6 +400,32 @@ function togglePin(id){
   if(window.JLess&&JLess.util)JLess.util.toast(n.pin?'已置頂':'已取消置頂');
 }
 function toggleItem(ev,id,iid){ev.stopPropagation();var n=byId(id);if(!n)return;var it=n.items.filter(function(x){return x.id===iid;})[0];if(it){it.done=!it.done;save();renderNotes();}}
+function delSel(){
+  var ids=Object.keys(selIds).filter(function(k){return selIds[k];});
+  if(!ids.length){toast('請先選取筆記');return;}
+  var l=curListObj(),removed=[];
+  ids.forEach(function(id){
+    var i=-1;
+    for(var j=0;j<l.notes.length;j++)if(l.notes[j].id===id){i=j;break;}
+    if(i>=0)removed.push({note:l.notes[i],idx:i});
+  });
+  if(!removed.length){selIds={};renderNotes();return;}
+  trashSnap('筆記：'+removed.length+' 則');
+  l.notes=l.notes.filter(function(x){return !selIds[x.id];});
+  selIds={};selMode=false;document.getElementById('notes').classList.remove('sel-mode');
+  save();renderNotes();
+  if(window.JLess&&JLess.undo){
+    var lid=l.id;
+    JLess.undo('已刪除 '+removed.length+' 則筆記',function(){
+      var t=null;S.lists.forEach(function(x){if(x.id===lid)t=x;});if(!t)return;
+      removed.sort(function(a,b){return a.idx-b.idx;}).forEach(function(r){
+        t.notes.splice(Math.min(r.idx,t.notes.length),0,r.note);
+      });
+      save();renderNotes();
+    });
+  }
+}
+function delFromEditor(){var id=editId;if(!id)return;closeEditor();delNote(id);}
 function delNote(id){
   var target=byId(id);if(!target)return;
   if(!(window.JLess&&JLess.undo)&&!confirm('刪除這則筆記？'))return;
@@ -440,6 +472,7 @@ function openEditor(id){
   else{document.getElementById('eTitle2').textContent='新增筆記';document.getElementById('eTitle').value='';document.getElementById('eBody').value='';editColor='#fff';editCheck=false;}
   document.getElementById('eCheckSwitch').classList.toggle('on',editCheck);
   document.getElementById('eBody').placeholder=editCheck?'每行一個項目…':'內容…';
+  var db=document.getElementById('eDelBtn');if(db)db.style.display=id?'':'none';
   renderPalette();renderTpl();renderThumb();updatePinBtn();document.getElementById('editMask').classList.add('show');
 }
 Array.prototype.forEach.call(document.querySelectorAll('#tplRow .tpl'),function(b){b.onclick=function(){applyTemplate(b.dataset.tpl);};});
