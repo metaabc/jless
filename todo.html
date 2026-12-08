@@ -99,6 +99,10 @@ header{position:sticky;top:0;z-index:20;background:linear-gradient(180deg,rgba(2
 .listtabs .lt .cx{font-size:13px;opacity:.7}
 .listtabs .add{flex:0 0 auto;width:36px;height:36px;border-radius:50%;border:1px dashed var(--accent);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:20px;cursor:pointer;background:var(--accent-soft);user-select:none;-webkit-user-select:none}
 
+.tfilt{display:flex;gap:6px;padding:2px 16px 6px}
+.tfilt button{flex:1;min-height:36px;border:1px solid var(--line);background:var(--panel);color:var(--ink2);
+  border-radius:10px;font-family:inherit;font-size:calc(12.5px * var(--fs));font-weight:600;cursor:pointer}
+.tfilt button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .tasks{padding:12px 16px 0}
 .task{display:flex;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;align-items:flex-start}
 .task.done{opacity:.55}
@@ -214,6 +218,11 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
   </header>
 
   <div class="listtabs" id="listtabs"></div>
+  <div class="tfilt" id="tfilt">
+    <button type="button" data-f="all" class="on" onclick="setTFilt('all')">全部</button>
+    <button type="button" data-f="today" onclick="setTFilt('today')">今日</button>
+    <button type="button" data-f="week" onclick="setTFilt('week')">本週</button>
+  </div>
   <div class="lv-bar" id="lvBar"></div>
   <div class="tasks" id="tasks"></div>
 </div>
@@ -368,7 +377,31 @@ function soonCount(){
   S.lists.forEach(function(l){(l.tasks||[]).forEach(function(t){if(!t.done&&t.due){var dt=new Date(t.due+'T00:00:00');if(dt>=t0&&dt<=lim)n++;}});});
   return n;
 }
+var tfilt='all';
+try{var _tf=localStorage.getItem('jless_todo_filter_v1');if(_tf==='today'||_tf==='week')tfilt=_tf;}catch(e){}
+function setTFilt(f){
+  tfilt=f;
+  try{localStorage.setItem('jless_todo_filter_v1',f);}catch(e){}
+  renderTasks();
+}
+function tfiltOn(){
+  var bar=document.getElementById('tfilt');if(!bar)return;
+  bar.style.display=(view==='completed')?'none':'flex';
+  [].forEach.call(bar.querySelectorAll('button'),function(b){
+    b.classList.toggle('on',b.getAttribute('data-f')===tfilt);
+  });
+}
+function tInFilter(t){
+  if(tfilt==='all')return true;
+  if(!t.due)return false;
+  var today=todayStr();
+  if(tfilt==='today')return t.due<=today;
+  var d=new Date(today+'T12:00:00');d.setDate(d.getDate()+7);
+  var lim=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+  return t.due<=lim;
+}
 function renderTasks(){
+  tfiltOn();
   /* 滑動手勢只提示一次，不打擾日常使用 */
   try{
     if(!localStorage.getItem('jless_swipe_hint_v1')){
@@ -385,9 +418,15 @@ function renderTasks(){
     return;
   }
   if(!l.tasks.length){box.innerHTML='<div class="empty">這個清單還沒有任務。<br>按右下角「＋」新增。</div>';return;}
+  var shown=l.tasks.filter(tInFilter);
+  if(!shown.length){
+    box.innerHTML='<div class="empty">'+(tfilt==='today'?'今日沒有到期任務 🎉':(tfilt==='week'?'本週沒有到期任務 🎉':'沒有符合的任務'))+
+      '<br><button class="btn ghost" style="margin-top:8px" onclick="setTFilt(\'all\')">顯示全部</button></div>';
+    return;
+  }
   var n=soonCount();
   box.innerHTML=n>0?'<div class="soonbar">⏰ 即將到期：'+n+' 項（7 日內）</div>':'';
-  l.tasks.forEach(function(t){box.appendChild(taskEl(t,false));});
+  shown.forEach(function(t){box.appendChild(taskEl(t,false));});
 }
 var REP_LABEL={none:'',daily:'每日',weekly:'每週',monthly:'每月'};
 function taskEl(t,archived){
@@ -434,6 +473,7 @@ function toggleDone(id){
   l.completed=l.completed||[];l.completed.unshift(t);
   try{if(window.JLess&&JLess.notify&&JLess.notify.cancel)JLess.notify.cancel('todo_'+id);}catch(e){}
   save();renderTabs();renderTasks();
+  try{if(window.JLess&&JLess.badge)JLess.badge.sync();}catch(e){}
   scheduleTodoNotices();
   toast(t.repeat&&t.repeat!=='none'?'已完成，並產生下一次任務':'已封存到「已完成」');
 }

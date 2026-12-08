@@ -582,6 +582,7 @@ html[data-mode="dark"] .ed-days button.on{background:var(--accent);color:#fff;bo
     <div class="quick-actions">
       <button type="button" id="btnCatchYesterday" class="qa-y">↩ 補記昨日</button>
       <button type="button" id="btnAllToday">✅ 今日全部打卡</button>
+      <button type="button" id="btnNewHabit" onclick="goNewHabit()">＋ 新習慣</button>
     </div>
     <div id="todayList"></div>
   </div>
@@ -1939,6 +1940,14 @@ function moveHabit(id,dir){
   var tmp=state.habits[i];state.habits[i]=state.habits[j];state.habits[j]=tmp;
   save();renderAll();
 }
+function goNewHabit(){
+  setTab('habits');
+  setTimeout(function(){
+    var el=document.getElementById('newName');
+    if(el){try{el.scrollIntoView({block:'center'});}catch(e){}el.focus();}
+  },260);
+}
+window.goNewHabit=goNewHabit;
 function setTab(tab,dir){
   if(['today','review','habits','metrics'].indexOf(tab)<0)tab='today';
   if(tab!=='habits'&&sortMode)setSortMode(false);   /* 離開名單就自動閂排序模式，避免誤拖 */
@@ -2184,6 +2193,7 @@ $('todayList').addEventListener('click',function(e){
   if((b=e.target.closest('[data-check]'))){
     id=b.getAttribute('data-check');
     if(has(id,today()))unpunch(id,today());else punch(id,today(),false);
+    try{if(window.JLess&&JLess.badge)JLess.badge.sync();}catch(e){}
     return;
   }
   if((b=e.target.closest('[data-edit]'))){openEdit(b.getAttribute('data-edit'));return;}

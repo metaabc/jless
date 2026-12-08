@@ -153,6 +153,10 @@
     box-shadow:var(--e1);font-size:calc(13px * var(--fs));font-weight:500;white-space:nowrap;
     transition:transform var(--dur-1) var(--ease)}
   .chip:active{transform:scale(.96);background:var(--line2)}
+  .chip .cs{font-size:calc(10.5px * var(--fs));font-weight:600;color:var(--muted);
+    font-variant-numeric:tabular-nums;margin-left:1px}
+  .chip .cs.urgent{color:var(--red)}
+  .chip .cs.ok{color:var(--green)}
   .chip .ci{width:26px;height:26px;border-radius:var(--r-xs);display:flex;align-items:center;justify-content:center;
     background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);font-size:calc(14px * var(--fs))}
   .chip .ci svg{width:15px;height:15px}
@@ -535,7 +539,7 @@
 
   <nav>
     <div class="tabbar">
-      <div class="tab active" data-view="home" onclick="go('home')"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10.6 12 3.5l8.5 7.1V20a1 1 0 0 1-1 1h-4.6v-5.6h-5.8V21H4.5a1 1 0 0 1-1-1z"/></svg></span>首頁</div>
+      <div class="tab active" data-view="home" onclick="go('home')"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10.6 12 3.5l8.5 7.1V20a1 1 0 0 1-1 1h-4.6v-5.6h-5.8V21H4.5a1 1 0 0 1-1-1z"/></svg></span>首頁<span class="badge" id="homeBadge" style="display:none">0</span></div>
       <div class="tab" data-view="all" onclick="go('all')"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.2" y="3.2" width="7.2" height="7.2" rx="2.2"/><rect x="13.6" y="3.2" width="7.2" height="7.2" rx="2.2"/><rect x="3.2" y="13.6" width="7.2" height="7.2" rx="2.2"/><rect x="13.6" y="13.6" width="7.2" height="7.2" rx="2.2"/></svg></span>全部</div>
       <div class="tab addtab" role="button" tabindex="0" aria-label="快速新增" onclick="JLess.quick.open()"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5.2v13.6M5.2 12h13.6"/></svg></span><span>新增</span></div>
       <div class="tab" data-view="fav" onclick="go('fav')"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6l2.62 5.31 5.86.85-4.24 4.13 1 5.84L12 17.97l-5.24 2.76 1-5.84L3.52 9.76l5.86-.85z"/></svg></span>常用<span class="badge" id="favBadge" style="display:none">0</span></div>
@@ -646,6 +650,10 @@ let state = load();
 
 /* ===== 渲染 ===== */
 function appExtra(file){
+  var st=appStatus(file);
+  if(st&&(file==='habit.html'||file==='note.html'||file==='album.html'||file==='member.html')){
+    return '<span class="'+(st.urgent?'soon':'tag')+'">'+hEsc(st.long)+'</span>';
+  }
   if(file==='metric.html'){
     try{
       var md=JSON.parse(localStorage.getItem('jless_metric_v1'));
@@ -875,6 +883,58 @@ function renderBookmarks(){
   }).join('');
 }
 /* 快捷列：常用（實心）＋ 最近使用（虛線），合併為一行，省下一整列高度 */
+/* 各應用的一句話狀態：chips 用短版、卡片用長版 */
+function appStatus(file){
+  var t=isoToday();
+  try{
+    if(file==='todo.html'){
+      var c=(window.JLess&&JLess.today)?JLess.today():null;
+      if(!c||!c.todo)return null;
+      return {short:String(c.todo),long:'今日待辦 '+c.todo,urgent:true};
+    }
+    if(file==='habit.html'){
+      var h=(window.JLess&&JLess.today)?JLess.today():null;
+      if(!h||!h.habitTotal)return null;
+      return {short:h.habitDone+'/'+h.habitTotal,long:'今日 '+h.habitDone+'/'+h.habitTotal,ok:h.habit===0};
+    }
+    if(file==='quickbook.html'){
+      var qb=null;try{qb=JSON.parse(localStorage.getItem('jless_quickbook_v1')||'{}');}catch(e){}
+      var sum=0,n=0;
+      ((qb&&qb.txns)||[]).forEach(function(x){if(x&&x.type==='expense'&&x.date===t){sum+=+x.amount||0;n++;}});
+      if(!n)return {short:'未記',long:'今日未記帳',urgent:false};
+      var m0='$'+(Math.round(sum*100)/100).toLocaleString('zh-Hant',{maximumFractionDigits:2});
+      return {short:m0,long:'今日 '+n+' 筆 · '+m0};
+    }
+    if(file==='note.html'){
+      var nd=null;try{nd=JSON.parse(localStorage.getItem('jless_note_v1')||'{}');}catch(e){}
+      var best=null;
+      ((nd&&nd.lists)||[]).forEach(function(l){(l.notes||[]).forEach(function(n){
+        if(n&&(!best||(n.ts||0)>(best.ts||0)))best=n;
+      });});
+      if(!best)return null;
+      var ttl=(best.title||'（無標題）').slice(0,10);
+      return {short:ttl,long:'最近：'+ttl};
+    }
+    if(file==='album.html'){
+      var al=null;try{al=JSON.parse(localStorage.getItem('jless_album_v1')||'{}');}catch(e){}
+      var cnt=(al&&al.photos?al.photos.length:0);
+      if(!cnt)return null;
+      return {short:cnt+' 張',long:cnt+' 張相片'};
+    }
+    if(file==='member.html'){
+      var md=null;try{md=JSON.parse(localStorage.getItem('jless_member_v1')||'{}');}catch(e){}
+      if(!md||!Array.isArray(md.members)||!md.members.length)return null;
+      var alive={};md.members.forEach(function(m){if(m&&m.id)alive[m.id]=1;});
+      var bal=0;(md.txns||[]).forEach(function(x){
+        if(!x||!alive[x.mid])return;
+        bal+=(x.type==='topup')?((+x.amt||0)+(+x.bonus||0)):-(+x.amt||0);
+      });
+      var b0='$'+(Math.round(bal*100)/100).toLocaleString('zh-Hant',{maximumFractionDigits:2});
+      return {short:b0,long:'合計 '+b0};
+    }
+  }catch(e){}
+  return null;
+}
 function renderChips(){
   const fav = state.filter(a => a.fav && isVisible(a));
   const favFiles = fav.map(a=>a.file);
@@ -883,14 +943,17 @@ function renderChips(){
   const extra=(Array.isArray(recentFiles)?recentFiles:[])
     .filter(f=>favFiles.indexOf(f)<0&&state.some(a=>a.file===f&&isVisible(a)))
     .slice(0,3)
-    .map(f=>state.filter(a=>a.file===f)[0]);
+    .map(f=>state.filter(x=>x.file===f)[0]);
   const all=fav.concat(extra);
   const el = document.getElementById('chips');
   if(!all.length){ el.style.display='none'; el.innerHTML=''; return; }
   el.style.display='flex';
-  el.innerHTML = all.map((a,i) =>
-    '<a class="chip'+(i>=fav.length?' ghost':'')+'" href="'+a.file+'" rel="noopener" onclick="markFromHome()">'+icSmall(a.icon)+a.name+'</a>'
-  ).join('');
+  el.innerHTML = all.map((a,i) => {
+    const st=appStatus(a.file);
+    const cls=st?(' '+(st.urgent?'urgent':(st.ok?'ok':''))):'';
+    return '<a class="chip'+(i>=fav.length?' ghost':'')+'" href="'+a.file+'" rel="noopener" onclick="markFromHome()">'+icSmall(a.icon)+a.name+
+      (st?'<span class="cs'+cls+'">'+hEsc(st.short)+'</span>':'')+'</a>';
+  }).join('');
 }
 /* ===== 今日頁：可勾完成、快速新增、跨應用摘要 ===== */
 function pad2(n){return (n<10?'0':'')+n;}
@@ -1100,7 +1163,7 @@ function renderFocus(){
     habits.sort(function(a,b){return (a.done?1:0)-(b.done?1:0);});
   }
   var todos=dueTodos();
-  try{if(window.JLess&&JLess.badge)JLess.badge.set(todos.length);}catch(e){}
+  try{if(window.JLess&&JLess.badge)JLess.badge.sync();}catch(e){}
   var total=habits.length, done=habits.filter(function(x){return x.done;}).length;
   var lateCount=todos.filter(function(x){return x.task.due<isoToday();}).length;
   var remain=(total-done)+todos.length;
@@ -1122,7 +1185,11 @@ function renderFocus(){
     if(!isNaN(d.getTime())&&d>=t0&&Math.ceil((d.getTime()-t0.getTime())/864e5)<=7)soon++;
   });
 
-  var subTxt=total?'':(todos.length?('待辦 '+todos.length):'資料只存在這台裝置');
+  var streak=0;try{streak=habitStreak();}catch(e){}
+  var subTxt='';
+  if(total&&streak>0)subTxt='連續 '+streak+' 日全勤';
+  else if(!total&&todos.length)subTxt='待辦 '+todos.length;
+  else if(!total&&!todos.length)subTxt='資料只存在這台裝置';
   var title=(total+todos.length)?(remain?'還有 '+remain+' 件事':'今天全部完成'):'開始建立你的工具箱';
 
   var head='<div class="hero-top"><div style="min-width:0">'+
@@ -1465,8 +1532,12 @@ function syncModeButtons(){
   });
 }
 function renderBadge(){
-  const b = document.getElementById('favBadge');
-  if(b) b.style.display='none';
+  const b = document.getElementById('homeBadge');
+  if(!b) return;
+  let c=null;try{c=(window.JLess&&JLess.today)?JLess.today():null;}catch(e){}
+  const n=c?c.total:0;
+  if(n>0){ b.textContent=n>99?'99+':String(n); b.style.display='flex'; }
+  else b.style.display='none';
 }
 
 function renderAllViews(){

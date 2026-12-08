@@ -1,5 +1,6 @@
 /* JLess 離線外殼：只快取程式碼，不快取任何個人資料或相片 */
-var CACHE='jless-shell-v18';
+var CACHE='jless-shell-v19';
+var SHARE_INBOX='jless-share-inbox-v1';
 var SHELL=[
   './','./index.html','./theme.css','./theme.js','./share.js','./backup.js','./ga.js','./help.js','./jless-common.js','./jless-secure.js','./icons.js',
   './favicon.svg','./manifest.json','./album-manifest.json','./jless-logo.svg','./jless-og.png',
@@ -27,8 +28,54 @@ self.addEventListener('notificationclick',function(e){
     return self.clients.openWindow(path);
   }));
 });
+/* 分享目標（POST）：把相片暫存到 Cache，然後轉到相簿匯入 */
+function handleShare(req){
+  return req.formData().then(function(form){
+    var files=[];
+    try{ files=(form.getAll('photos')||[]).filter(function(f){return f&&typeof f!=='string'&&f.size;}); }catch(e){}
+    var chain=Promise.resolve();
+    if(files.length){
+      chain=caches.open(SHARE_INBOX).then(function(c){
+        var now=Date.now();
+        return c.keys().then(function(reqs){
+          /* 清掉超過 24 小時仍未匯入的暫存 */
+          return Promise.all(reqs.map(function(r){
+            var ts=+((r.headers.get&&r.headers.get('x-ts'))||0);
+            if(ts&&now-ts>864e5)return c.delete(r);
+          }));
+        }).then(function(){
+          var seq=0;
+          return Promise.all(files.map(function(f){
+            var key=new URL('./__shared/'+now+'-'+(seq++),self.location.href).href;
+            var h=new Headers();
+            h.set('content-type',f.type||'image/jpeg');
+            h.set('x-name',encodeURIComponent(f.name||'相片'));
+            h.set('x-ts',String(now));
+            return c.put(new Request(key),new Response(f,{headers:h}));
+          }));
+        });
+      });
+    }
+    return chain.then(function(){
+      if(files.length)return Response.redirect(new URL('./album.html?shared=1',self.location.href).href,303);
+      var qs=[];
+      ['title','text','url'].forEach(function(k){
+        var v=form.get(k);
+        if(typeof v==='string'&&v)qs.push(k+'='+encodeURIComponent(v));
+      });
+      return Response.redirect(new URL('./share.html'+(qs.length?('?'+qs.join('&')):''),self.location.href).href,303);
+    });
+  }).catch(function(){
+    return Response.redirect(new URL('./share.html?shared=0',self.location.href).href,303);
+  });
+}
 self.addEventListener('fetch',function(e){
   var req=e.request;
+  var u0=null;try{u0=new URL(req.url);}catch(err){}
+  if(req.method==='POST'&&u0&&u0.origin===self.location.origin&&/\/share\.html$/.test(u0.pathname)){
+    e.respondWith(handleShare(req));
+    return;
+  }
   if(req.method!=='GET')return;
   var url=new URL(req.url);
   if(url.origin!==self.location.origin)return;

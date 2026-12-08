@@ -30,21 +30,36 @@
       "icons": [{ "src": "jless-logo-192.png", "sizes": "192x192" }]
     },
     {
+      "name": "新增筆記",
+      "short_name": "筆記",
+      "description": "直接開新筆記",
+      "url": "note.html?quick=note",
+      "icons": [{ "src": "jless-logo-192.png", "sizes": "192x192" }]
+    },
+    {
       "name": "搜尋所有記錄",
       "short_name": "搜尋",
       "description": "搜尋待辦、筆記、記帳、會員等",
       "url": "index.html?search=1",
       "icons": [{ "src": "jless-logo-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "今日打卡",
+      "short_name": "打卡",
+      "description": "打開小習慣今日清單",
+      "url": "habit.html",
+      "icons": [{ "src": "jless-logo-192.png", "sizes": "192x192" }]
     }
   ],
   "share_target": {
     "action": "share.html",
-    "method": "GET",
-    "enctype": "application/x-www-form-urlencoded",
+    "method": "POST",
+    "enctype": "multipart/form-data",
     "params": {
       "title": "title",
       "text": "text",
-      "url": "url"
+      "url": "url",
+      "files": [{ "name": "photos", "accept": ["image/*"] }]
     }
   }
 }

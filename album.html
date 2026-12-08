@@ -372,6 +372,7 @@ body.selon .toast{bottom:calc(env(safe-area-inset-bottom) + 122px)}
     <div class="topbar">
       <div class="title"><span class="logo">🖼️</span><div><div>相簿</div><div class="sub">美好瞬間永遠不上雲 · 只有你看得到</div></div></div>
       <div class="topacts">
+        <button class="hact" id="homeUpBtn" title="上載相片（可多張）" onclick="uploadFromHome()">＋</button>
         <button class="hact" id="selToggle" title="選取相片（可拖拉連續選取）" onclick="toggleSelectMode()">☑️</button>
         <button class="hact" id="lyBtn" title="切換排版" onclick="openLySheet()">▦</button>
       </div>
@@ -696,6 +697,12 @@ async function init(){
   }
   buildMemIndex();
   renderAllA();goView('vHome');
+  try{
+    if(new URLSearchParams(location.search).get('shared')){
+      history.replaceState(null,'',location.pathname);
+      importSharedPhotos();
+    }
+  }catch(e){}
 }
 /* 匯入備份後：把資料寫入 DB（若可用），並把 localStorage 轉為中繼版 */
 async function adoptData(){
@@ -996,8 +1003,44 @@ function processFile(dataUrl,cb){
 }
 function onPickFiles(e){
   var input=e.target;
-  var files=Array.prototype.slice.call(input.files||[]).filter(function(f){return /^image\//i.test(f.type);});
+  var files=Array.prototype.slice.call(input.files||[]);
   input.value='';
+  ingestFiles(files);
+}
+var SHARE_INBOX='jless-share-inbox-v1';
+function importSharedPhotos(){
+  if(!('caches' in window))return;
+  caches.open(SHARE_INBOX).then(function(c){
+    return c.keys().then(function(reqs){
+      var mine=reqs.filter(function(r){return r.url.indexOf('/__shared/')>=0;});
+      if(!mine.length)return 0;
+      return Promise.all(mine.map(function(r){
+        return c.match(r).then(function(res){
+          if(!res)return null;
+          var nm='相片';try{nm=decodeURIComponent(res.headers.get('x-name')||'相片');}catch(e){}
+          return res.blob().then(function(b){return {req:r,blob:b,name:nm};});
+        });
+      })).then(function(items){
+        items=items.filter(Boolean);
+        if(!items.length)return 0;
+        var files=items.map(function(it){return new File([it.blob],it.name,{type:it.blob.type||'image/jpeg'});});
+        items.forEach(function(it){c.delete(it.req);});
+        ingestFiles(files);
+        return files.length;
+      });
+    });
+  }).then(function(n){
+    if(n)toast('已收到 '+n+' 張分享相片');
+  }).catch(function(){});
+}
+function uploadFromHome(){
+  try{
+    var el=document.getElementById('fileIn');
+    if(el)el.click();
+  }catch(e){}
+}
+function ingestFiles(files){
+  files=(files||[]).filter(function(f){return f&&/^image\//i.test(f.type);});
   if(!files.length){toast('請選擇圖片檔');return;}
   toast('正在處理 '+files.length+' 張相片…');
   var batch=[],done=0,dupCount=0;
@@ -1028,6 +1071,7 @@ async function commitBatch(batch,dup){
   /* DB 可用：把本體逐張寫入 IndexedDB；中繼已在 save() 存入 localStorage */
   if(db){for(var i=0;i<batch.length;i++){var ok=await idbPut(batch[i].id,batch[i].data);if(!ok){toast('部分相片本體寫入失敗，請檢查瀏覽器儲存設定');break;}}}
   buildMemIndex();renderAllA();
+  try{if(document.getElementById('vHome').classList.contains('show'))goView('vAlbum');}catch(e){}
   toast('已加入 '+batch.length+' 張'+(dup?('，略過 '+dup+' 張重複'):'')+(saved>1048576?('，節省 '+fmtBytes(saved)):''));
 }
 

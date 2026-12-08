@@ -375,7 +375,23 @@ function noteEl(n){
   d.style.background=n.color||'#fff';
   d.innerHTML=inner+'<div class="lv-grip" title="拖動排序">⋮⋮</div><div class="del" onclick="delNote(\''+n.id+'\')">🗑</div>';
   d.onclick=function(e){if(window.noteSorting)return;if(e.target.classList.contains('del')||e.target.classList.contains('cli')||e.target.classList.contains('cb'))return;tapNote(n);};
+  /* 右滑置頂、左滑刪除（與待辦同一套手勢） */
+  if(!selMode&&window.JLess&&JLess.swipe){
+    JLess.swipe.attach(d,{
+      enabled:function(){return !selMode&&!window.noteSorting;},
+      right:function(){togglePin(n.id);},
+      left:function(){delNote(n.id);}
+    });
+  }
   return d;
+}
+function togglePin(id){
+  var l=curListObj(),n=null;
+  (l.notes||[]).forEach(function(x){if(x.id===id)n=x;});
+  if(!n)return;
+  n.pin=!n.pin;
+  save();renderNotes();
+  if(window.JLess&&JLess.util)JLess.util.toast(n.pin?'已置頂':'已取消置頂');
 }
 function toggleItem(ev,id,iid){ev.stopPropagation();var n=byId(id);if(!n)return;var it=n.items.filter(function(x){return x.id===iid;})[0];if(it){it.done=!it.done;save();renderNotes();}}
 function delNote(id){
@@ -624,6 +640,9 @@ renderNotes();
     var lb=document.getElementById('lvBar');
     if(lb){ var sb=document.createElement('button'); sb.className='lv-sort'; sb.textContent='☑ 選取'; sb.onclick=toggleSel; lb.appendChild(sb); }
   }
+  try{
+    if(new URLSearchParams(location.search).get('quick')==='note')setTimeout(function(){openEditor();},250);
+  }catch(e){}
 </script>
 <script src="backup.js"></script>
 <script src="theme.js"></script>

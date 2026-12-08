@@ -128,6 +128,7 @@ function swipe(el,opts){
   var sx=0,sy=0,st=0,active=false,locked=false;
   el.addEventListener('touchstart',function(e){
     if(e.touches.length!==1)return;
+    if(typeof opts.enabled==='function'&&!opts.enabled())return;
     /* 從拖拽把手開始的手勢交給排序邏輯，不當作滑動 */
     if(e.target&&e.target.closest&&e.target.closest('.lv-grip,.grip'))return;
     sx=e.touches[0].clientX;sy=e.touches[0].clientY;st=Date.now();active=true;locked=false;
@@ -776,6 +777,30 @@ function setBadge(n){
     else if(navigator.clearAppBadge)navigator.clearAppBadge();
   }catch(e){}
 }
+/* 今日概況：待辦（到期或逾期未完成）＋ 習慣（今日排程未打卡） */
+function todayCounts(){
+  var t=todayISO(),todo=0,hTotal=0,hDone=0;
+  try{
+    var d=JSON.parse(lsGet('jless_todo_v1')||'{}');
+    (d.lists||[]).forEach(function(l){
+      (l.tasks||[]).forEach(function(x){ if(x&&!x.done&&x.due&&x.due<=t)todo++; });
+    });
+  }catch(e){}
+  try{
+    var hb=JSON.parse(lsGet('habit_checkin_v1')||'{}');
+    var logs=(hb.logs&&hb.logs[t])||[];
+    var wd=new Date(t+'T00:00:00').getDay();
+    (hb.habits||[]).forEach(function(x){
+      if(!x)return;
+      if(x.created&&x.created>t)return;
+      if(x.days&&x.days.length&&x.days.indexOf(wd)<0)return;
+      hTotal++;
+      if(logs.some(function(e){return e&&e.id===x.id;}))hDone++;
+    });
+  }catch(e){}
+  return {todo:todo,habit:hTotal-hDone,habitTotal:hTotal,habitDone:hDone,total:todo+(hTotal-hDone)};
+}
+J.today=todayCounts;
 
 /* ---------- 本機提醒 ---------- */
 var NKEY='jless_notify_v1';
@@ -1092,7 +1117,7 @@ J.undoDelete=function(keys,label,msg,after){
 };
 J.trash={snapshot:snapshot,open:openTrash,list:tlist};
 J.notify={enable:enable,schedule:schedule,cancel:cancel,check:check,list:nlist,canTrigger:canTrigger};
-J.badge={set:setBadge};
+J.badge={set:setBadge,sync:function(){var c=todayCounts();setBadge(c.total);return c;}};
 J.book={add:voucherBook,remove:voucherUnbook,autoOn:autoBookOn,setAuto:setAutoBook};
 /* 輕震動：Android / 支援 Vibration API 的瀏覽器有效；iOS 靜默略過 */
 function haptic(ms){
