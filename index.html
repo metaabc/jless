@@ -218,7 +218,23 @@
     font-size:calc(12.5px * var(--fs));font-weight:600;color:var(--ink)}
   .hero-resume .ar{flex:0 0 auto;color:var(--muted)}
   .hero-streak{display:inline-block;margin-left:6px;font-size:calc(10px * var(--fs));font-weight:800;color:var(--accent);
-    background:var(--accent-soft);border-radius:999px;padding:1px 7px;vertical-align:1px}
+    background:var(--accent-soft);border:none;border-radius:999px;padding:2px 8px;vertical-align:1px;cursor:pointer;font-family:inherit}
+  .hero-streak:active{transform:scale(.97)}
+  .week-card{margin:22px 0 4px;padding:12px 13px 10px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md)}
+  .wk-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px}
+  .wk-head b{font-size:calc(13px * var(--fs));color:var(--ink);letter-spacing:.01em}
+  .wk-head span{font-size:calc(10px * var(--fs));color:var(--muted);font-variant-numeric:tabular-nums}
+  .wk-row{display:flex;align-items:center;gap:9px;padding:3px 0}
+  .wk-k{flex:0 0 40px;font-size:calc(11px * var(--fs));color:var(--ink2);font-weight:700}
+  .wk-bars{position:relative;flex:1;min-width:0;display:flex;align-items:flex-end;justify-content:space-between;gap:5px;height:26px;padding-bottom:2px}
+  .wk-bars::after{content:'';position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--line);border-radius:1px}
+  .wk-bars i{flex:0 0 13px;background:var(--accent-soft);border-radius:3px 3px 2px 2px;transition:height var(--dur-2) var(--ease)}
+  .wk-bars i.z{background:var(--line2)}
+  .wk-bars i.today{background:var(--accent)}
+  .wk-v{flex:0 0 auto;font-size:calc(10.5px * var(--fs));color:var(--muted);font-variant-numeric:tabular-nums}
+  .wk-days{display:flex;justify-content:space-between;gap:5px;margin:4px 0 0 49px;padding-right:62px}
+  .wk-days span{flex:0 0 13px;text-align:center;font-size:calc(9px * var(--fs));color:var(--muted)}
+  .wk-days span.today{color:var(--accent);font-weight:800}
   .bdg-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
   .bdg{display:flex;gap:9px;align-items:center;padding:10px 11px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
   .bdg .bi{width:26px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;background:var(--line2);flex:0 0 auto}
@@ -491,6 +507,7 @@
       <div class="grid" id="homeGrid"></div>
       <div class="sec-title" id="bmSecTitle" style="margin-top:22px;display:none"><h2>書籤</h2></div>
       <div class="grid" id="bmGrid"></div>
+      <div id="weekBox"></div>
     </section>
 
     <!-- All -->
@@ -908,7 +925,13 @@ function appStatus(file){
     if(file==='todo.html'){
       var c=(window.JLess&&JLess.today)?JLess.today():null;
       if(!c||!c.todo)return null;
-      return {short:String(c.todo),long:'今日待辦 '+c.todo,urgent:true};
+      /* 數字交給底欄角標，卡片只說「有沒有逾期」，避免同一件事講兩次 */
+      var late=0;
+      try{
+        var td0=JSON.parse(localStorage.getItem('jless_todo_v1')||'{}');
+        (td0.lists||[]).forEach(function(l){(l.tasks||[]).forEach(function(x){if(x&&!x.done&&x.due&&x.due<t)late++;});});
+      }catch(e){}
+      return {short:(late?'逾期 '+late:'今日'),long:'今日待辦 '+c.todo+(late?'，'+late+' 項逾期':''),urgent:!!late};
     }
     if(file==='habit.html'){
       var h=(window.JLess&&JLess.today)?JLess.today():null;
@@ -999,6 +1022,12 @@ function writeJSON(k,o){try{localStorage.setItem(k,JSON.stringify(o));return tru
 function markFromHome(){try{sessionStorage.setItem('jless_from_home','1');}catch(e){}}
 /* 今日卡的任務列：點文字直接進待辦的「今日」視圖（含逾期），不用再切篩選 */
 function openTodoToday(){markFromHome();location.href='todo.html?f=today';}
+/* 點連續天數 → 捲到本週回顧（沒有資料就提示） */
+function revealWeek(){
+  var b=document.getElementById('weekBox');
+  if(!b||!b.firstChild){lbToast('這週還沒有紀錄');return;}
+  try{b.scrollIntoView({behavior:'smooth',block:'center'});}catch(e){b.scrollIntoView();}
+}
 /* 成就：四個低成本里程碑，解鎖時提示一次，設定頁可看全部 */
 function badgeDefs(){
   var c={todo:0,note:0,txn:0};
@@ -1264,7 +1293,7 @@ function renderFocus(){
 
   var head='<div class="hero-top"><div style="min-width:0">'+
     '<div class="hero-date">'+(today.getMonth()+1)+' 月 '+today.getDate()+' 日 · 週'+wd+
-      (useStreak>=2?'<span class="hero-streak">🔥 連續 '+useStreak+' 天</span>':'')+'</div>'+
+      (useStreak>=2?'<button type="button" class="hero-streak" onclick="revealWeek()" title="查看本週回顧">🔥 連續 '+useStreak+' 天</button>':'')+'</div>'+
     '<div class="hero-title">'+title+'</div>'+
     (subTxt?'<div class="hero-sub">'+subTxt+'</div>':'')+
   '</div>'+
@@ -1432,6 +1461,8 @@ function renderPins(){
   var box=document.getElementById('pinBox'); if(!box) return;
   var d=pinData();
   var tabs=[{k:'todo',n:'待辦',c:d.todo.length},{k:'photo',n:'相片',c:d.photo.length},{k:'note',n:'筆記',c:d.note.length}];
+  /* 三類都空時整塊收起：新用戶不該先看到一個空盒子 */
+  if(!d.todo.length&&!d.photo.length&&!d.note.length){box.innerHTML='';return;}
   if(!d[_pinTab]||!d[_pinTab].length){
     var f=tabs.filter(function(x){return x.c>0;})[0];
     if(f)_pinTab=f.k;
@@ -1480,11 +1511,64 @@ function pinPhotoHydrate(root){
     };
   }catch(e){}
 }
+/* ===== 本週回顧：最近 7 天的記帳、完成、打卡，一屏看完 ===== */
+function weekStats(){
+  var now=new Date(),days=[],map={};
+  for(var i=6;i>=0;i--){
+    var d=new Date(now.getFullYear(),now.getMonth(),now.getDate()-i);
+    var o={iso:d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate()),
+      wd:'日一二三四五六'.charAt(d.getDay()),txn:0,spend:0,done:0,habit:0};
+    days.push(o);map[o.iso]=o;
+  }
+  try{
+    var q=readJSON('jless_quickbook_v1');
+    (q.txns||[]).forEach(function(x){var o=map[x.date];if(!o||x.type!=='expense')return;o.txn++;o.spend+=+x.amount||0;});
+  }catch(e){}
+  try{
+    var td=readJSON('jless_todo_v1');
+    (td.lists||[]).forEach(function(l){(l.completed||[]).forEach(function(t){
+      if(!t||!t.completedAt)return;
+      var d=new Date(t.completedAt);
+      var k=d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
+      var o=map[k];if(o)o.done++;
+    });});
+  }catch(e){}
+  try{
+    var hb=readJSON('habit_checkin_v1');
+    Object.keys(hb.logs||{}).forEach(function(k){var o=map[k];if(o)o.habit+=(hb.logs[k]||[]).length;});
+  }catch(e){}
+  return days;
+}
+function renderWeek(){
+  var box=document.getElementById('weekBox');if(!box)return;
+  var days=weekStats();
+  var total={txn:0,spend:0,done:0,habit:0};
+  days.forEach(function(o){total.txn+=o.txn;total.spend+=o.spend;total.done+=o.done;total.habit+=o.habit;});
+  if(!total.txn&&!total.done&&!total.habit){box.innerHTML='';return;}
+  function bars(key){
+    var max=1;days.forEach(function(o){if(o[key]>max)max=o[key];});
+    return days.map(function(o,i){
+      var h=o[key]?Math.max(5,Math.round(24*o[key]/max)):3;
+      var cls=(i===6?'today ':'')+(o[key]?'':'z');
+      return '<i class="'+cls+'" style="height:'+h+'px" title="'+o.iso.slice(5)+'（'+o.wd+'）'+o[key]+'"></i>';
+    }).join('');
+  }
+  var rng=days[0].iso.slice(5).replace('-','/')+' – '+days[6].iso.slice(5).replace('-','/');
+  var spendTxt=total.spend?(' · $'+(Math.round(total.spend*100)/100)):'';
+  box.innerHTML='<div class="week-card">'+
+    '<div class="wk-head"><b>本週回顧</b><span>'+rng+'</span></div>'+
+    '<div class="wk-row"><span class="wk-k">記帳</span><span class="wk-bars">'+bars('txn')+'</span><span class="wk-v">'+total.txn+' 筆'+spendTxt+'</span></div>'+
+    '<div class="wk-row"><span class="wk-k">完成</span><span class="wk-bars">'+bars('done')+'</span><span class="wk-v">'+total.done+' 項</span></div>'+
+    '<div class="wk-row"><span class="wk-k">打卡</span><span class="wk-bars">'+bars('habit')+'</span><span class="wk-v">'+total.habit+' 次</span></div>'+
+    '<div class="wk-days">'+days.map(function(o,i){return '<span class="'+(i===6?'today':'')+'">'+o.wd+'</span>';}).join('')+'</div>'+
+  '</div>';
+}
 function renderHome(){
   renderReview();
   renderFocus();
   renderPins();
   renderDigest();
+  renderWeek();
   const list = orderedHomeList();
   document.getElementById('homeCount').textContent = list.length + ' 個';
   document.getElementById('homeGrid').innerHTML =
@@ -1539,6 +1623,12 @@ function renderReview(){
   if(seen===weekKey(new Date())){ box.innerHTML=''; return; }
   var r=lastWeekStats();
   if(!r.has){ box.innerHTML=''; return; }
+  /* 本週已有紀錄時不再彈「上週回顧」，以免與頁面底部的「本週回顧」重複 */
+  try{
+    var w=weekStats();
+    if(w.some(function(o){return o.txn||o.done||o.habit;})){box.innerHTML='';return;}
+  }catch(e){}
+
   box.innerHTML='<div class="review">'+
     '<button class="x" type="button" aria-label="關閉" onclick="dismissReview()">✕</button>'+
     '<h3>上週回顧</h3>'+
@@ -2014,9 +2104,9 @@ startBackupRemind();
 try{
   if(new URLSearchParams(location.search).get('search')==='1')setTimeout(function(){JLess.search.open();},120);
 }catch(e){}
-window.addEventListener('jless:data',function(){renderFocus();renderPins();renderDigest();});
+window.addEventListener('jless:data',function(){renderFocus();renderPins();renderDigest();renderWeek();});
 window.addEventListener('storage',function(e){
-  if(e&&/jless_todo|habit_checkin|jless_quickbook|jless_member|coupon_book|flashcard|jless_note|jless_album/.test(e.key||'')){renderFocus();renderPins();renderDigest();}
+  if(e&&/jless_todo|habit_checkin|jless_quickbook|jless_member|coupon_book|flashcard|jless_note|jless_album/.test(e.key||'')){renderFocus();renderPins();renderDigest();renderWeek();}
 });
 try{checkBadges();}catch(e){}
 obMaybe();
