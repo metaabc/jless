@@ -121,6 +121,10 @@ header{position:sticky;top:0;z-index:20;background:linear-gradient(180deg,rgba(2
 .task .op .grip{width:28px;height:28px;border-radius:8px;background:var(--line2);color:var(--muted);display:flex;align-items:center;justify-content:center;cursor:grab;user-select:none;-webkit-user-select:none;font-size:14px}
 .task .op .x{width:28px;height:28px;border-radius:8px;background:var(--panel);border:1px solid var(--line);color:var(--muted);display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;-webkit-user-select:none;font-size:14px}
 .task .op .x:active{background:var(--line2)}
+.task .tomorrow{position:relative;display:inline-flex;align-items:center;gap:3px;margin-left:6px;border:1px solid var(--line);background:var(--panel);
+  color:var(--ink2);border-radius:999px;padding:6px 11px;min-height:30px;font-size:calc(11.5px*var(--fs));font-weight:700;cursor:pointer;vertical-align:1px}
+.task .tomorrow::after{content:'';position:absolute;inset:-7px}
+.task .tomorrow:active{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
 .task .tagchips{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
 .task .tagchip{font-size:calc(10.5px*var(--fs));font-weight:700;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:2px 8px}
 .task .repchip{font-size:calc(10.5px*var(--fs));font-weight:700;color:var(--green,#2e8f7e);margin-left:6px}
@@ -415,7 +419,11 @@ function renderTasks(){
   try{
     if(!localStorage.getItem('jless_swipe_hint_v1')){
       localStorage.setItem('jless_swipe_hint_v1','1');
-      setTimeout(function(){if(window.JLess&&JLess.util)JLess.util.toast('小提示：右滑任務可完成，左滑可刪除');},900);
+      setTimeout(function(){
+        /* 用頁面自己的提示，避免蓋掉 Undo 的復原條 */
+        if(document.getElementById('jToast'))return;
+        toast('小提示：右滑任務可完成，左滑可刪除');
+      },1600);
     }
   }catch(e){}
   var box=document.getElementById('tasks');box.innerHTML='';var l=curListObj();
@@ -440,7 +448,11 @@ function renderTasks(){
 var REP_LABEL={none:'',daily:'每日',weekly:'每週',monthly:'每月'};
 function taskEl(t,archived){
   var due='';
-  if(t.due){var over=(t.due<todayStr()&&!archived);due='<span class="due'+(over?' over':'')+'">⏰ '+t.due+(t.time?' '+t.time:'')+(over?' · 逾期':'')+'</span>';}
+  if(t.due){
+    var over=(t.due<todayStr()&&!archived);
+    due='<span class="due'+(over?' over':'')+'">⏰ '+t.due+(t.time?' '+t.time:'')+(over?' · 逾期':'')+'</span>';
+    if(over)due+='<button type="button" class="tomorrow" onclick="event.stopPropagation();pushTomorrow(\''+t.id+'\')" title="改到明天">→ 明天</button>';
+  }
   var atts='';
   if(t.attach&&t.attach.length){atts='<div class="atts">'+t.attach.map(function(a){return '<img src="'+a.dataUrl+'" alt="'+(esc(a.name)||'圖')+'">';}).join('')+'</div>';}
   var tags=(t.tags&&t.tags.length)?'<div class="tagchips">'+t.tags.map(function(g){return '<span class="tagchip">#'+esc(g)+'</span>';}).join('')+'</div>':'';
@@ -460,6 +472,17 @@ function taskEl(t,archived){
       : {left:function(){delTask(t.id);},right:function(){toggleDone(t.id);}});
   }
   return d;
+}
+/* 逾期任務一鍵改到明天（可復原） */
+function pushTomorrow(id){
+  var t=findTask(id);if(!t)return;
+  var old=t.due||'',oldTime=t.time||'';
+  var d=new Date();d.setDate(d.getDate()+1);
+  t.due=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+  save();renderTasks();
+  if(window.JLess&&JLess.undo)JLess.undo('已改到 '+t.due,function(){var x=findTask(id);if(x){x.due=old;x.time=oldTime;save();renderTasks();}});
+  else toast('已改到明天');
+  try{if(window.JLess&&JLess.badge)JLess.badge.sync();}catch(e){}
 }
 function nextDue(due,repeat){
   var base=due&&/^\d{4}-\d{2}-\d{2}$/.test(due)?new Date(due+'T12:00:00'):new Date();

@@ -435,18 +435,65 @@ function openSearch(){
   var box=document.createElement('div');
   box.style.cssText='width:100%;max-width:560px;background:var(--bg,#fffaf3);border-radius:16px;padding:14px;box-shadow:0 12px 40px rgba(0,0,0,.24);max-height:82vh;overflow:auto';
   box.innerHTML='<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">'+
-    '<input id="jSearchQ" placeholder="搜尋所有應用的記錄…" style="flex:1;border:1px solid var(--line,#f0e2d8);border-radius:11px;padding:11px;background:var(--panel,#fff);color:var(--ink,#3b2530);outline:none;font-size:14px">'+
-    '<button data-x style="width:34px;height:34px;border-radius:10px;border:1px solid var(--line,#f0e2d8);background:var(--panel,#fff);cursor:pointer">✕</button></div><div id="jSearchR"></div>';
+    '<input id="jSearchQ" placeholder="搜尋記錄，或直接記：25 咖啡 / 待 明天交作業" style="flex:1;border:1px solid var(--line,#f0e2d8);border-radius:11px;padding:11px;background:var(--panel,#fff);color:var(--ink,#3b2530);outline:none;font-size:14px">'+
+    '<button data-x style="width:34px;height:34px;border-radius:10px;border:1px solid var(--line,#f0e2d8);background:var(--panel,#fff);cursor:pointer">✕</button></div><div id="jSearchC"></div><div id="jSearchR"></div>';
   mask.appendChild(box);document.body.appendChild(mask);
-  var q=box.querySelector('#jSearchQ'),r=box.querySelector('#jSearchR');
+  var q=box.querySelector('#jSearchQ'),r=box.querySelector('#jSearchR'),c=box.querySelector('#jSearchC');
   allEntriesCache=entries();
   function itemHTML(x,term){
     var href=x.file+(DEEP[x.file]?'?q='+encodeURIComponent(term||x.text.slice(0,20)):'');
     return '<a href="'+href+'" data-s style="display:flex;gap:8px;text-decoration:none;color:inherit;background:var(--panel,#fff);border:1px solid var(--line,#f0e2d8);border-radius:10px;padding:9px 11px;margin-bottom:6px">'+
       '<span style="font-size:13px;flex:1;min-width:0">'+mark(esc(x.text),term)+'</span><span style="color:var(--muted);flex:0 0 auto">›</span></a>';
   }
+  /* 一句話指令：25 咖啡／記 25 咖啡／收 5000 薪資／待 明天交作業／筆 靈感 */
+  function cmdParse(term){
+    var t=String(term||'').trim();if(!t)return null;var m;
+    if((m=t.match(/^(?:記|支|支出|花)\s*[$＄]?\s*(\d+(?:\.\d{1,2})?)\s*(.*)$/)))return {kind:'expense',amount:+m[1],note:m[2].trim()};
+    if((m=t.match(/^(?:收|收入|入)\s*[$＄]?\s*(\d+(?:\.\d{1,2})?)\s*(.*)$/)))return {kind:'income',amount:+m[1],note:m[2].trim()};
+    if((m=t.match(/^[$＄]?(\d+(?:\.\d{1,2})?)\s+(\S.*)$/)))return {kind:'expense',amount:+m[1],note:m[2].trim()};
+    if((m=t.match(/^(?:待|待辦|todo)\s+(.+)$/i)))return {kind:'todo',text:m[1].trim()};
+    if((m=t.match(/^(?:筆|筆記|note)\s+(.+)$/i)))return {kind:'note',text:m[1].trim()};
+    return null;
+  }
+  function cmdCat(kind,note){
+    var d=qbState();var arr=(d&&d[kind==='income'?'income':'expense'])||[];
+    if(!arr.length)return {id:'',name:''};
+    var last={};try{last=JSON.parse(lsGet(kind==='income'?'jless_quick_last_inc_v1':'jless_quick_last_v1')||'{}')||{};}catch(e){}
+    var hit=null;
+    if(note)arr.forEach(function(x){if(!hit&&x.name&&x.name.length>1&&note.indexOf(x.name)>=0)hit=x;});
+    if(!hit&&last.cat)arr.forEach(function(x){if(x.id===last.cat)hit=x;});
+    hit=hit||arr[0];
+    return {id:hit.id,name:hit.name||''};
+  }
+  var cmdNow=null;
+  function renderCmd(term){
+    cmdNow=cmdParse(term);
+    if(!cmdNow){c.innerHTML='';return;}
+    var label='',catName='';
+    if(cmdNow.kind==='expense'||cmdNow.kind==='income'){
+      var ct=cmdCat(cmdNow.kind,cmdNow.note);catName=ct.name;cmdNow.catId=ct.id;cmdNow.needCat=!ct.id;
+      label=(cmdNow.needCat?'先建立記帳分類':(cmdNow.kind==='income'?'收一筆 ':'記一筆 ')+'$'+cmdNow.amount)+
+        (!cmdNow.needCat&&catName?' · '+catName:'')+(cmdNow.note?' · '+cmdNow.note:'');
+    }else if(cmdNow.kind==='todo'){label='新增待辦：'+cmdNow.text;}
+    else{label='新增筆記：'+cmdNow.text;}
+    c.innerHTML='<button type="button" id="jCmdGo" style="width:100%;display:flex;align-items:center;gap:9px;text-align:left;border:none;border-radius:12px;padding:11px 12px;margin-bottom:10px;background:var(--accent,#c23b6a);color:#fff;font-size:13.5px;font-weight:700;cursor:pointer">'+
+      '<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(label)+'</span>'+
+      '<span style="flex:0 0 auto;font-size:11px;opacity:.85;border:1px solid rgba(255,255,255,.5);border-radius:6px;padding:2px 6px">Enter</span></button>';
+  }
+  function runCmd(){
+    if(!cmdNow)return false;
+    if(cmdNow.needCat){location.href='quickbook.html';return true;}
+    var res;
+    if(cmdNow.kind==='todo')res=J.add('todo',{title:cmdNow.text});
+    else if(cmdNow.kind==='note')res=J.add('note',{body:cmdNow.text});
+    else res=J.add(cmdNow.kind,{amount:cmdNow.amount,catId:cmdNow.catId,note:cmdNow.note});
+    toast(res.msg||(res.ok?'已新增':'新增失敗'));
+    if(res.ok)close();
+    return true;
+  }
   function show(term){
     term=String(term||'').trim();
+    renderCmd(term);
     var list=term?searchList(term):[];
     if(!term){
       var rs=recent();
@@ -461,7 +508,8 @@ function openSearch(){
       return;
     }
     if(!list.length){
-      r.innerHTML='<p style="font-size:13px;color:var(--muted);text-align:center;padding:18px 0">找不到相關記錄</p>';
+      r.innerHTML='<p style="font-size:13px;color:var(--muted);text-align:center;padding:18px 0">'+
+        (cmdNow?'沒有相符記錄，按 Enter 直接新增':'找不到相關記錄')+'</p>';
       return;
     }
     var groups={},order=[];
@@ -478,10 +526,15 @@ function openSearch(){
   q.addEventListener('input',function(){show(q.value);});
   q.addEventListener('keydown',function(e){
     if(e.key==='Enter'&&q.value.trim()){
+      if(runCmd())return;
       pushRecent(q.value.trim());
       var list=searchList(q.value.trim());
       if(list.length){location.href=list[0].file+(DEEP[list[0].file]?'?q='+encodeURIComponent(q.value.trim()):'');}
     }
+  });
+  c.addEventListener('click',function(e){
+    var b=e.target.closest&&e.target.closest('#jCmdGo');
+    if(b){runCmd();}
   });
   r.addEventListener('click',function(e){
     var b=e.target.closest&&e.target.closest('[data-q]');
@@ -802,6 +855,38 @@ function todayCounts(){
 }
 J.today=todayCounts;
 
+/* ---------- 繼續上次：記錄最近編輯的筆記，首頁給一條「繼續寫」 ---------- */
+var RSUM_KEY='jless_resume_v1';
+J.resume={
+  set:function(type,data){
+    try{
+      var o={type:type,ts:Date.now()};
+      if(data)for(var k in data)if(Object.prototype.hasOwnProperty.call(data,k))o[k]=data[k];
+      lsSet(RSUM_KEY,JSON.stringify(o));
+    }catch(e){}
+  },
+  get:function(){try{var o=JSON.parse(lsGet(RSUM_KEY)||'null');return (o&&o.type)?o:null;}catch(e){return null;}},
+  clear:function(){try{localStorage.removeItem(RSUM_KEY);}catch(e){}}
+};
+
+/* ---------- 連續使用天數：任何頁面當天第一次開啟就記一天 ---------- */
+var USE_KEY='jless_use_days_v1';
+function useMark(){
+  var t=todayISO(),o={};
+  try{o=JSON.parse(lsGet(USE_KEY)||'{}')||{};}catch(e){o={};}
+  if(o.last===t)return o;
+  var y=new Date(t+'T00:00:00');y.setDate(y.getDate()-1);
+  var ys=y.getFullYear()+'-'+pad(y.getMonth()+1)+'-'+pad(y.getDate());
+  o.streak=(o.last===ys)?((+o.streak||0)+1):1;
+  o.best=Math.max(+o.best||0,o.streak);
+  o.total=(+o.total||0)+1;
+  o.last=t;
+  lsSet(USE_KEY,JSON.stringify(o));
+  return o;
+}
+J.streak={mark:useMark,get:function(){try{return JSON.parse(lsGet(USE_KEY)||'{}')||{};}catch(e){return {};}}};
+try{useMark();}catch(e){}
+
 /* ---------- 本機提醒 ---------- */
 var NKEY='jless_notify_v1';
 function nlist(){try{var a=JSON.parse(lsGet(NKEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
@@ -1117,6 +1202,40 @@ J.undoDelete=function(keys,label,msg,after){
 };
 J.trash={snapshot:snapshot,open:openTrash,list:tlist};
 J.notify={enable:enable,schedule:schedule,cancel:cancel,check:check,list:nlist,canTrigger:canTrigger};
+
+/* ---------- 晚間回顧：每天 20:30 一條摘要（可關，需通知權限） ---------- */
+var RECAP_KEY='jless_recap_v1';
+function recapBody(){
+  var c={todo:0,habit:0,habitTotal:0,habitDone:0};try{c=todayCounts();}catch(e){}
+  var n=0,sum=0,t=todayISO();
+  try{
+    var q=JSON.parse(lsGet('jless_quickbook_v1')||'{}');
+    (q.txns||[]).forEach(function(x){if(x&&x.date===t&&x.type==='expense'){n++;sum+=+x.amount||0;}});
+  }catch(e){}
+  var parts=[];
+  parts.push(n?('今天記帳 '+n+' 筆 $'+(Math.round(sum*100)/100)):'今天還沒記帳');
+  if(c.todo)parts.push('待辦還有 '+c.todo+' 項');
+  if(c.habitTotal)parts.push('習慣 '+c.habitDone+'/'+c.habitTotal);
+  return parts.join(' · ');
+}
+function recapSync(){
+  var on=false;try{on=lsGet(RECAP_KEY)==='1';}catch(e){}
+  if(!on){cancel('recap');return;}
+  var now=new Date(),at=new Date(now.getFullYear(),now.getMonth(),now.getDate(),20,30,0,0);
+  if(at.getTime()<=Date.now()+60000)at.setDate(at.getDate()+1);
+  schedule('recap',at.getTime(),'今天過得如何？',recapBody());
+}
+J.recap={
+  on:function(){lsSet(RECAP_KEY,'1');return enable().then(function(r){recapSync();return r;});},
+  off:function(){lsSet(RECAP_KEY,'0');cancel('recap');},
+  sync:recapSync,
+  isOn:function(){try{return lsGet(RECAP_KEY)==='1';}catch(e){return false;}}
+};
+try{recapSync();}catch(e){}
+document.addEventListener('visibilitychange',function(){
+  if(document.visibilityState==='hidden'){try{recapSync();}catch(e){}}
+});
+
 J.badge={set:setBadge,sync:function(){var c=todayCounts();setBadge(c.total);return c;}};
 J.book={add:voucherBook,remove:voucherUnbook,autoOn:autoBookOn,setAuto:setAutoBook};
 /* 輕震動：Android / 支援 Vibration API 的瀏覽器有效；iOS 靜默略過 */

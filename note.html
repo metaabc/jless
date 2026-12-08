@@ -491,8 +491,11 @@ function saveEditor(){
   if(editCheck){items=body.split('\n').map(function(s){return s.trim();}).filter(function(s){return s;}).map(function(s,i){return {id:uid(),text:s,done:false};});if(!title&&!items.length){toast('請填寫標題或項目');return;}}
   else{if(!title&&!body.trim()&&!editImg){toast('請填寫內容');return;}}
   if(editId){var n=byId(editId);if(n){n.title=title;n.body=editCheck?'':body.trim();n.color=editColor;n.img=editImg;n.items=items;n.pin=editPin;n.ts=Date.now();var l=curListObj();var idx=l.notes.indexOf(n);if(editPin&&idx>=0){l.notes.splice(idx,1);l.notes.unshift(n);}}}
-  else{var nl=curListObj();var note={id:uid(),title:title,body:editCheck?'':body.trim(),color:editColor,img:editImg,items:items,pin:editPin,ts:Date.now()};if(editPin)nl.notes.unshift(note);else nl.notes.push(note);}
-  save();closeEditor();renderNotes();toast('已儲存');
+  else{var nl=curListObj();var note={id:uid(),title:title,body:editCheck?'':body.trim(),color:editColor,img:editImg,items:items,pin:editPin,ts:Date.now()};if(editPin)nl.notes.unshift(note);else nl.notes.push(note);editId=note.id;}
+  save();closeEditor();renderNotes();
+  try{if(window.JLess&&JLess.resume&&editId){var _n=byId(editId);JLess.resume.set('note',{id:editId,title:(_n&&_n.title)||title||'筆記'});}}catch(e){}
+  editId=null;
+  toast('已儲存');
 }
 
 /* 分享筆記（渲染成圖片，可含圖片） */
@@ -674,7 +677,14 @@ renderNotes();
     if(lb){ var sb=document.createElement('button'); sb.className='lv-sort'; sb.textContent='☑ 選取'; sb.onclick=toggleSel; lb.appendChild(sb); }
   }
   try{
-    if(new URLSearchParams(location.search).get('quick')==='note')setTimeout(function(){openEditor();},250);
+    var _sp=new URLSearchParams(location.search);
+    if(_sp.get('quick')==='note')setTimeout(function(){openEditor();},250);
+    /* 首頁「繼續寫」深鏈：?note=<id> 直接打開該則筆記 */
+    var _nid=_sp.get('note');
+    if(_nid)setTimeout(function(){
+      if(!byId(_nid)){toast('這則筆記已被刪除');return;}
+      openEditor(_nid);
+    },250);
   }catch(e){}
 </script>
 <script src="backup.js"></script>

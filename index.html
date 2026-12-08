@@ -210,6 +210,21 @@
     font-size:calc(11px * var(--fs));color:var(--orange);background:none;border-left:none;border-right:none;border-bottom:none;
     width:100%;text-align:left;cursor:pointer;min-height:28px}
   .hero-note .ar{margin-left:auto;color:var(--muted)}
+  .hero-resume{display:flex;align-items:center;gap:8px;width:100%;margin-top:10px;padding:9px 11px;min-height:40px;
+    border-radius:var(--r-sm);border:1px dashed var(--line);background:transparent;color:var(--ink2);cursor:pointer;text-align:left}
+  .hero-resume:active{transform:scale(.99)}
+  .hero-resume .hr-k{flex:0 0 auto;font-size:calc(11px * var(--fs));font-weight:800;color:var(--accent);letter-spacing:.02em}
+  .hero-resume .hr-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    font-size:calc(12.5px * var(--fs));font-weight:600;color:var(--ink)}
+  .hero-resume .ar{flex:0 0 auto;color:var(--muted)}
+  .hero-streak{display:inline-block;margin-left:6px;font-size:calc(10px * var(--fs));font-weight:800;color:var(--accent);
+    background:var(--accent-soft);border-radius:999px;padding:1px 7px;vertical-align:1px}
+  .bdg-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  .bdg{display:flex;gap:9px;align-items:center;padding:10px 11px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+  .bdg .bi{width:26px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;background:var(--line2);flex:0 0 auto}
+  .bdg .bt{font-size:calc(12px * var(--fs));font-weight:700;color:var(--ink)}
+  .bdg .bs{font-size:calc(10.5px * var(--fs));color:var(--muted);line-height:1.35}
+  .bdg.off{opacity:.5}
   /* ===== 關注：跨應用置頂內容，分頁瀏覽 ===== */
   .pin-card{margin:10px 0 0;padding:10px 12px;background:var(--panel);border:1px solid var(--line);
     border-radius:var(--r-lg);box-shadow:var(--e1)}
@@ -501,6 +516,8 @@
     <section class="view" id="view-settings">
       <div class="sec-title"><h2>設定</h2><span class="hint">選擇首頁顯示的卡片</span></div>
       <div class="set-list" id="setList"></div>
+      <div class="sec-title" style="margin-top:20px"><h2>成就</h2><span class="hint">本機記錄，不連網</span></div>
+      <div class="bdg-grid" id="badgeList"></div>
       <div class="sec-title" style="margin-top:20px"><h2>皮膚設定</h2><span class="hint">顏色與字型大小</span></div>
       <div class="skin-box" id="skinBox"></div>
       <button class="reset" onclick="resetSettings()">重設為預設顯示</button>
@@ -534,6 +551,7 @@
       <div class="storage-box" id="storageBox">計算中…</div>
       <button class="reset" style="margin-top:8px" onclick="askNotify()">🔔 開啟到期提醒</button>
       <label class="bk-opt"><input type="checkbox" id="bkRemind" onchange="setBackupRemind(this.checked)"> 每 7 日提醒備份（需保持頁面開啟）</label>
+      <label class="bk-opt" style="margin-top:6px"><input type="checkbox" id="recapOn" onchange="setRecap(this.checked)"> 晚間回顧（每天 20:30 一條摘要）</label>
     </section>
   </main>
 
@@ -981,6 +999,55 @@ function writeJSON(k,o){try{localStorage.setItem(k,JSON.stringify(o));return tru
 function markFromHome(){try{sessionStorage.setItem('jless_from_home','1');}catch(e){}}
 /* 今日卡的任務列：點文字直接進待辦的「今日」視圖（含逾期），不用再切篩選 */
 function openTodoToday(){markFromHome();location.href='todo.html?f=today';}
+/* 成就：四個低成本里程碑，解鎖時提示一次，設定頁可看全部 */
+function badgeDefs(){
+  var c={todo:0,note:0,txn:0};
+  try{var td=readJSON('jless_todo_v1');(td.lists||[]).forEach(function(l){c.todo+=(l.tasks||[]).length;c.todo+=(l.completed||[]).length;});}catch(e){}
+  try{var nd=readJSON('jless_note_v1');(nd.lists||[]).forEach(function(l){c.note+=(l.notes||[]).length;});}catch(e){}
+  try{var q=readJSON('jless_quickbook_v1');c.txn=(q.txns||[]).length;}catch(e){}
+  var u={};try{u=JLess.streak.get();}catch(e){}
+  return [
+    {id:'first',ic:'🌱',t:'初次記錄',s:'第一筆待辦、筆記或記帳',ok:(c.todo+c.note+c.txn)>0},
+    {id:'streak7',ic:'🔥',t:'連續 7 天',s:'連續七天打開小助手',ok:(+u.best||0)>=7},
+    {id:'note50',ic:'📝',t:'50 則筆記',s:'累積 50 則筆記',ok:c.note>=50},
+    {id:'txn100',ic:'🧾',t:'100 筆記帳',s:'累積 100 筆收支',ok:c.txn>=100}
+  ];
+}
+function renderBadges(){
+  var box=document.getElementById('badgeList');if(!box)return;
+  var list=badgeDefs(),u={};try{u=JLess.streak.get();}catch(e){}
+  box.innerHTML=list.map(function(b){
+    return '<div class="bdg'+(b.ok?'':' off')+'"><span class="bi">'+(b.ok?b.ic:'🔒')+'</span>'+
+      '<span style="min-width:0"><span class="bt">'+hEsc(b.t)+'</span><br><span class="bs">'+hEsc(b.s)+'</span></span></div>';
+  }).join('')+
+  '<div class="bs" style="grid-column:1/-1;margin-top:2px">已連續使用 '+(+u.streak||0)+' 天，最佳 '+(+u.best||0)+' 天。</div>';
+}
+function checkBadges(){
+  var list=badgeDefs(),got=readJSON('jless_badges_v1'),now={},fresh=[];
+  if(got&&Array.isArray(got.ids))got.ids.forEach(function(x){now[x]=1;});
+  list.forEach(function(b){ if(b.ok&&!now[b.id]){fresh.push(b.ic+' '+b.t);now[b.id]=1;} });
+  if(fresh.length){
+    writeJSON('jless_badges_v1',{ids:Object.keys(now),ts:Date.now()});
+    if(got)setTimeout(function(){lbToast('解鎖成就：'+fresh.join('、'));},1200);
+  }
+  renderBadges();
+}
+/* 繼續上次：最近編輯的筆記 → 今日待辦 → 未打卡習慣 → 今天還沒記帳 */
+function resumeRow(){
+  var r=null;try{r=(window.JLess&&JLess.resume)?JLess.resume.get():null;}catch(e){}
+  if(r&&r.type==='note'&&r.id&&Date.now()-(+r.ts||0)<3*864e5){
+    var alive=false;
+    try{var nd=readJSON('jless_note_v1');(nd.lists||[]).forEach(function(l){(l.notes||[]).forEach(function(n){if(n&&n.id===r.id)alive=true;});});}catch(e){}
+    if(alive)return '<button type="button" class="hero-resume" onclick="markFromHome();location.href=\'note.html?note='+encodeURIComponent(r.id)+'\'">'+
+      '<span class="hr-k">繼續寫</span><span class="hr-t">'+hEsc(r.title||'筆記')+'</span><span class="ar">›</span></button>';
+  }
+  var c={todo:0,habit:0};try{c=JLess.today();}catch(e){}
+  if(c.todo>0)return '<button type="button" class="hero-resume" onclick="openTodoToday()"><span class="hr-k">待辦</span><span class="hr-t">還有 '+c.todo+' 項今天到期或逾期</span><span class="ar">›</span></button>';
+  if(c.habit>0)return '<button type="button" class="hero-resume" onclick="markFromHome();location.href=\'habit.html\'"><span class="hr-k">習慣</span><span class="hr-t">今天還差 '+c.habit+' 個打卡</span><span class="ar">›</span></button>';
+  var n=0;try{var q=readJSON('jless_quickbook_v1'),td=isoToday();(q.txns||[]).forEach(function(x){if(x&&x.date===td)n++;});}catch(e){}
+  if(!n)return '<button type="button" class="hero-resume" onclick="markFromHome();location.href=\'quickbook.html\'"><span class="hr-k">記帳</span><span class="hr-t">今天還沒有記一筆</span><span class="ar">›</span></button>';
+  return '';
+}
 function quickBackup(){
   if(!window.JLessBackup){go('settings');return;}
   JLessBackup.exportFull({includeMedia:true},function(ok,size,counts){
@@ -1188,6 +1255,7 @@ function renderFocus(){
   });
 
   var streak=0;try{streak=habitStreak();}catch(e){}
+  var useStreak=0;try{useStreak=(+JLess.streak.get().streak)||0;}catch(e){}
   var subTxt='';
   if(total&&streak>0)subTxt='連續 '+streak+' 日全勤';
   else if(!total&&todos.length)subTxt='待辦 '+todos.length;
@@ -1195,7 +1263,8 @@ function renderFocus(){
   var title=(total+todos.length)?(remain?'還有 '+remain+' 件事':'今天全部完成'):'開始建立你的工具箱';
 
   var head='<div class="hero-top"><div style="min-width:0">'+
-    '<div class="hero-date">'+(today.getMonth()+1)+' 月 '+today.getDate()+' 日 · 週'+wd+'</div>'+
+    '<div class="hero-date">'+(today.getMonth()+1)+' 月 '+today.getDate()+' 日 · 週'+wd+
+      (useStreak>=2?'<span class="hero-streak">🔥 連續 '+useStreak+' 天</span>':'')+'</div>'+
     '<div class="hero-title">'+title+'</div>'+
     (subTxt?'<div class="hero-sub">'+subTxt+'</div>':'')+
   '</div>'+
@@ -1236,7 +1305,8 @@ function renderFocus(){
     note='<button type="button" class="hero-note" onclick="completeAllOverdue()">'+ico('check',15)+'一鍵完成 '+lateCount+' 筆逾期<span class="ar">›</span></button>';
   }
 
-  box.innerHTML='<div class="hero">'+head+(pills?'<div class="hero-pills">'+pills+'</div>':'')+rows+stats+acts+note+'</div>';
+  var resume='';try{resume=resumeRow();}catch(e){}
+  box.innerHTML='<div class="hero">'+head+(pills?'<div class="hero-pills">'+pills+'</div>':'')+rows+stats+acts+resume+note+'</div>';
   animateNums(box);
 }
 /* ===== 到期提示：只列今日卡未涵蓋的券與記憶卡，最多 3 項 ===== */
@@ -1624,6 +1694,18 @@ function resetSettings(){
 }
 
 /* ===== 全量備份／匯入（所有應用） ===== */
+/* 晚間回顧開關 */
+function setRecap(v){
+  var el=document.getElementById('recapOn');
+  if(!v){try{JLess.recap.off();}catch(e){}lbToast('已關閉晚間回顧');return;}
+  if(!('Notification' in window)){if(el)el.checked=false;lbToast('此瀏覽器不支援通知');return;}
+  try{
+    JLess.recap.on().then(function(r){
+      if(r!=='granted'){if(el)el.checked=false;lbToast('未允許通知，已取消');}
+      else lbToast('已開啟：每天 20:30 提醒');
+    });
+  }catch(e){if(el)el.checked=false;lbToast('設定失敗');}
+}
 function lbToast(msg){
   var t=document.createElement('div');
   t.textContent=msg; t.style.cssText='position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 90px);transform:translateX(-50%);background:rgba(40,20,30,.92);color:#fff;padding:11px 18px;border-radius:12px;font-size:14px;font-weight:600;z-index:999;opacity:0;transition:opacity .2s;max-width:86%;text-align:center';
@@ -1927,6 +2009,7 @@ renderAllViews();
 setImportMode('merge');
 renderStorage();
 try{document.getElementById('bkRemind').checked=localStorage.getItem('jless_bk_remind_v1')==='1';}catch(e){}
+try{document.getElementById('recapOn').checked=localStorage.getItem('jless_recap_v1')==='1';}catch(e){}
 startBackupRemind();
 try{
   if(new URLSearchParams(location.search).get('search')==='1')setTimeout(function(){JLess.search.open();},120);
@@ -1935,6 +2018,7 @@ window.addEventListener('jless:data',function(){renderFocus();renderPins();rende
 window.addEventListener('storage',function(e){
   if(e&&/jless_todo|habit_checkin|jless_quickbook|jless_member|coupon_book|flashcard|jless_note|jless_album/.test(e.key||'')){renderFocus();renderPins();renderDigest();}
 });
+try{checkBadges();}catch(e){}
 obMaybe();
 </script>
 <div id="advModal" class="adv-modal" style="display:none">
