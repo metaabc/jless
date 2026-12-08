@@ -979,6 +979,8 @@ function isoToday(){var d=new Date();return d.getFullYear()+'-'+pad2(d.getMonth(
 function readJSON(k){try{var o=JSON.parse(localStorage.getItem(k));return (o&&typeof o==='object')?o:null;}catch(e){return null;}}
 function writeJSON(k,o){try{localStorage.setItem(k,JSON.stringify(o));return true;}catch(e){return false;}}
 function markFromHome(){try{sessionStorage.setItem('jless_from_home','1');}catch(e){}}
+/* 今日卡的任務列：點文字直接進待辦的「今日」視圖（含逾期），不用再切篩選 */
+function openTodoToday(){markFromHome();location.href='todo.html?f=today';}
 function quickBackup(){
   if(!window.JLessBackup){go('settings');return;}
   JLessBackup.exportFull({includeMedia:true},function(ok,size,counts){

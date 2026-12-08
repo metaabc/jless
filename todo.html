@@ -379,6 +379,15 @@ function soonCount(){
 }
 var tfilt='all';
 try{var _tf=localStorage.getItem('jless_todo_filter_v1');if(_tf==='today'||_tf==='week')tfilt=_tf;}catch(e){}
+/* 深鏈：首頁今日卡「待辦」直接落到今日視圖（?f=today|week|all） */
+try{
+  var _qf=new URLSearchParams(location.search).get('f');
+  if(_qf==='today'||_qf==='week'||_qf==='all'){
+    tfilt=_qf;
+    try{localStorage.setItem('jless_todo_filter_v1',_qf);}catch(e){}
+    if(history.replaceState)history.replaceState(null,'',location.pathname+location.hash);
+  }
+}catch(e){}
 function setTFilt(f){
   tfilt=f;
   try{localStorage.setItem('jless_todo_filter_v1',f);}catch(e){}
