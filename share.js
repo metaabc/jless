@@ -88,6 +88,32 @@ window.JLessShare = (function () {
     }, 'image/png');
   }
 
+  /* ---------- 品牌尾條：分享圖加上網址，轉發即曝光 ---------- */
+  function withFooter(canvas){
+    try{
+      var pad=Math.max(26,Math.min(64,Math.round(canvas.width*0.055)));
+      var out=document.createElement('canvas');
+      out.width=canvas.width; out.height=canvas.height+pad;
+      var x=out.getContext('2d');
+      if(!x)return canvas;
+      x.fillStyle='#ffffff'; x.fillRect(0,0,out.width,out.height);
+      x.drawImage(canvas,0,0);
+      x.fillStyle='#fffaf3'; x.fillRect(0,canvas.height,out.width,pad);
+      x.fillStyle='#efe3da'; x.fillRect(0,canvas.height,out.width,Math.max(1,Math.round(pad*0.04)));
+      var fs=Math.round(pad*0.4);
+      x.font='700 '+fs+'px -apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
+      x.textBaseline='middle';
+      x.fillStyle='#a3929d';
+      x.textAlign='left';
+      x.fillText('JLess 小助手', Math.round(pad*0.45), canvas.height+pad/2+1);
+      x.font=fs+'px -apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
+      x.fillStyle='#bda9b6';
+      x.textAlign='right';
+      x.fillText('metaabc.github.io/jless', out.width-Math.round(pad*0.45), canvas.height+pad/2+1);
+      return out;
+    }catch(e){ return canvas; }
+  }
+
   /* ---------- Excel / CSV 匯出 ---------- */
   function csvCell(s) {
     s = String(s == null ? '' : s);
@@ -336,6 +362,7 @@ window.JLessShare = (function () {
     roundRect: roundRect,
     clip: clip,
     shareImage: shareImage,
+    withFooter: withFooter,
     shareCSV: shareCSV,
     shareXLSX: shareXLSX,
     openSheet: openSheet,

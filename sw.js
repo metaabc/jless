@@ -1,5 +1,5 @@
 /* JLess 離線外殼：只快取程式碼，不快取任何個人資料或相片 */
-var CACHE='jless-shell-v23';
+var CACHE='jless-shell-v24';
 var SHARE_INBOX='jless-share-inbox-v1';
 var SHELL=[
   './','./index.html','./theme.css','./theme.js','./share.js','./backup.js','./ga.js','./help.js','./jless-common.js','./jless-secure.js','./icons.js',

@@ -778,7 +778,7 @@ function shareTodo(){
   var l=curListObj();
   JLessShare.openSheet({
     title:'分享「'+l.name+'」',
-    image:function(){ drawTodoImage(l,function(c){ JLessShare.shareImage(c,'todo-'+l.name+'-'+todayStr()+'.png',function(ok){toast(ok?'已開啟分享':'已儲存圖片');}); }); },
+    image:function(){ drawTodoImage(l,function(c){ JLessShare.shareImage(JLessShare.withFooter(c),'todo-'+l.name+'-'+todayStr()+'.png',function(ok){toast(ok?'已開啟分享':'已儲存圖片');}); }); },
     text:function(){ JLessShare.shareText('待辦 · '+l.name, todoToText(l), function(ok){toast(ok?'已開啟分享':'已複製文字');}); },
     excel:function(){ JLessShare.shareCSV(todoToCSV(l),'todo-'+l.name+'-'+todayStr()+'.csv', function(ok){toast(ok?'已開啟分享':'已匯出 CSV');}); }
   });

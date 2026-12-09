@@ -637,7 +637,7 @@ function shareMetricList(){
   if(!l.metrics.length){toast('清單沒有指標');return;}
   JLessShare.openSheet({
     title:'分享指標「'+l.name+'」',
-    image:function(){ JLessShare.shareImage(drawMetricCanvas(),'metric-'+todayStr()+'.png',function(ok){toast(ok?'已開啟分享':'已儲存指標圖片');}); },
+    image:function(){ JLessShare.shareImage(JLessShare.withFooter(drawMetricCanvas()),'metric-'+todayStr()+'.png',function(ok){toast(ok?'已開啟分享':'已儲存指標圖片');}); },
     text:function(){ JLessShare.shareText('指標 · '+l.name,metricToText(),function(ok){toast(ok?'已開啟分享':'已複製文字');}); },
     excel:function(){ JLessShare.shareCSV(metricToCSV(),'metric-'+l.name+'-'+todayStr()+'.csv',function(ok){toast(ok?'已開啟分享':'已匯出 CSV');}); }
   });

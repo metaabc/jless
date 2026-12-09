@@ -1352,7 +1352,7 @@ function shareChart(){
   var unit=chartMode==='week'?'每週':chartMode==='month'?'每月':'每年';
   JLessShare.openSheet({
     title:'分享「'+name+'·按'+unit+'」統計',
-    image:function(){ JLessShare.shareImage(drawChartCanvas(),'quickbook-'+todayStr()+'.png',function(ok){toast(ok?'已開啟分享':'已儲存統計圖');}); },
+    image:function(){ JLessShare.shareImage(JLessShare.withFooter(drawChartCanvas()),'quickbook-'+todayStr()+'.png',function(ok){toast(ok?'已開啟分享':'已儲存統計圖');}); },
     text:function(){ JLessShare.shareText('記帳統計 · '+name,chartToText(),function(ok){toast(ok?'已開啟分享':'已複製文字');}); },
     excel:function(){ JLessShare.shareCSV(chartToCSV(),'quickbook-'+name+'-'+todayStr()+'.csv',function(ok){toast(ok?'已開啟分享':'已匯出 CSV');}); }
   });

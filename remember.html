@@ -2333,6 +2333,7 @@ function showChooser(mode){
     {ic:'⬇',lb:'JSON',ds:'此清單備份',fn:()=>exportListJson()},
   ];
   const shareOpts=[
+    {ic:'🔗',lb:'牌組連結',ds:'對方點開即匯入',fn:()=>shareDeckLink()},
     {ic:'🖨',lb:'PDF',ds:'雙面記憶卡',fn:()=>sharePdf(false)},
     {ic:'⬇',lb:'Excel',ds:'可直接匯入',fn:()=>shareExcel()},
   ];
@@ -2348,6 +2349,22 @@ function showChooser(mode){
     list.appendChild(b);
   });
   maskOpen('#fmtMask');
+}
+/* 分享牌組連結：把目前清單（文字前後）編成連結，對方一點即匯入 */
+function shareDeckLink(){
+  const l=cur();
+  const cards=(l.cards||[])
+    .filter(c=>plainText(c.front)||plainText(c.back))
+    .slice(0,150)
+    .map(c=>[plainText(c.front).slice(0,300),plainText(c.back).slice(0,600)]);
+  if(!cards.length){toast('這份清單還沒有卡片');return;}
+  if(!(window.JLess&&JLess.deck)){toast('此版本不支援連結分享，請改用 Excel');return;}
+  const url=JLess.deck.link({v:1,k:'deck',n:String(l.name||'字卡').slice(0,40),c:cards,lang:l.ttsLang||'putonghua'});
+  if(!url){toast('牌組太大（約 '+(cards.length)+' 張），請改用 Excel 或 PDF 分享');return;}
+  const msg='我用 JLess 做了一份「'+(l.name||'字卡')+'」，共 '+cards.length+' 張，點開即可匯入：\n'+url;
+  JLessShare.shareText(l.name||'字卡',msg,function(ok){
+    toast(ok?'已開啟分享':'連結已複製，貼給對方即可');
+  });
 }
 async function readZip(ab){
   const u=new Uint8Array(ab), v=new DataView(ab); let eo=-1;
@@ -3789,7 +3806,13 @@ document.addEventListener('visibilitychange',()=>{
 window.addEventListener('pagehide',()=>{ if(P.active)stopPlay(); });
 
 /* ---------------- boot ---------------- */
-load(); render(); renderRateLbl(); setDueOnly(!!S.ui.dueOnly);
+load();
+/* 分享匯入後帶 ?id=<清單> 直接打開該清單 */
+try{
+  var _lid=new URLSearchParams(location.search).get('id');
+  if(_lid&&S.lists.some(function(l){return l.id===_lid;})){S.active=_lid;save();if(history.replaceState)history.replaceState(null,'',location.pathname);}
+}catch(e){}
+render(); renderRateLbl(); setDueOnly(!!S.ui.dueOnly);
 if(!localStorage.getItem(KEY))save();
 (function(){
   const cb=$('#gaOptOut'); if(!cb)return;

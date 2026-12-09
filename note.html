@@ -648,7 +648,7 @@ function shareNote(){
   var draft=n;
   JLessShare.openSheet({
     title:'分享筆記',
-    image:function(){drawNoteImage(draft,function(canvas){JLessShare.shareImage(canvas,'note-'+nowStr()+'.png',function(ok){toast(ok?'已開啟分享':'已儲存筆記圖片');});});},
+    image:function(){drawNoteImage(draft,function(canvas){JLessShare.shareImage(JLessShare.withFooter(canvas),'note-'+nowStr()+'.png',function(ok){toast(ok?'已開啟分享':'已儲存筆記圖片');});});},
     text:function(){JLessShare.shareText('筆記 · '+(draft.title||'(無標題)'),noteText(draft),function(ok){toast(ok?'已開啟分享':'已複製文字');});},
     excel:function(){var l=curListObj();JLessShare.shareCSV(notesToCSV([l]),'note-'+l.name+'-'+nowStr()+'.csv',function(ok){toast(ok?'已開啟分享':'已匯出清單 (CSV)');});}
   });

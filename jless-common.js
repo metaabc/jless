@@ -1183,6 +1183,50 @@ J.addAsync=function(kind,data){
   return Promise.resolve(J.add(kind,data));
 };
 J.undo=function(msg,fn){toast(msg,'復原',fn);};
+
+/* ---------- 內容包：把一套牌組／清單放進連結，對方一點即匯入（無後台） ---------- */
+var CANON_BASE='https://metaabc.github.io/jless/';
+function b64u(bytes){
+  var s='';for(var i=0;i<bytes.length;i++)s+=String.fromCharCode(bytes[i]);
+  return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function b64uDec(str){
+  var s=String(str||'').replace(/-/g,'+').replace(/_/g,'/');
+  while(s.length%4)s+='=';
+  var bin=atob(s),u=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+  return u;
+}
+J.deck={
+  base:function(){
+    try{
+      if(/^https?:$/.test(location.protocol)&&!/^(localhost|127\.0\.0\.1)$/.test(location.hostname))
+        return location.origin+location.pathname.replace(/[^/]*$/,'');
+    }catch(e){}
+    return CANON_BASE;
+  },
+  enc:function(obj){
+    try{
+      var json=JSON.stringify(obj);
+      var bytes=new TextEncoder().encode(json);
+      return b64u(bytes);
+    }catch(e){return '';}
+  },
+  dec:function(str){
+    try{
+      var bytes=b64uDec(str);
+      return JSON.parse(new TextDecoder().decode(bytes));
+    }catch(e){return null;}
+  },
+  /* 回傳可直接貼上的連結；過長或無資料回空字串 */
+  link:function(obj,limit){
+    var x=J.deck.enc(obj);
+    if(!x)return '';
+    var url=J.deck.base()+'share.html?pkg='+x;
+    if(url.length>(limit||7000))return '';
+    return url;
+  }
+};
 /* 通用刪除 Undo：keys 可為字串或字串陣列，先記住各 key 的整份快照，回復時一併還原
  * 用法：J.undoDelete(['jless_member_v1','jless_quickbook_v1'],'會員：X','已刪除',fn)
  * 注意：必須在實際刪除前呼叫（此刻 localStorage 仍是刪除前狀態）。 */

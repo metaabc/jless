@@ -1845,7 +1845,7 @@ function shareMember(id){
 }
 function shareMemberImage(m){
   buildShareCanvas(m,function(cv){
-    JLessShare.shareImage(cv,'jless-member-'+shareFileName(m.name)+'-'+todayStr()+'.png',function(shared){
+    JLessShare.shareImage(JLessShare.withFooter(cv),'jless-member-'+shareFileName(m.name)+'-'+todayStr()+'.png',function(shared){
       toast(shared?'已開啟分享':'圖片已儲存到裝置');
     });
   });
@@ -1865,7 +1865,7 @@ function shareImageSrc(src,name){
     var ctx=cv.getContext('2d');
     ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);
     ctx.drawImage(img,0,0,cv.width,cv.height);
-    JLessShare.shareImage(cv,name,function(shared){
+    JLessShare.shareImage(JLessShare.withFooter(cv),name,function(shared){
       toast(shared?'已開啟分享':'圖片已儲存到裝置');
     });
   });
@@ -1929,7 +1929,7 @@ function shareBatchText(list,mode){
 }
 function shareBatchImage(list){
   buildBatchCanvas(list,function(cv){
-    JLessShare.shareImage(cv,'jless-members-'+todayStr()+'.png',function(shared){
+    JLessShare.shareImage(JLessShare.withFooter(cv),'jless-members-'+todayStr()+'.png',function(shared){
       toast(shared?'已開啟分享':'圖片已儲存到裝置');
     });
   });

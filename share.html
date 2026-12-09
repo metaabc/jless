@@ -28,12 +28,29 @@
   .ok b{display:block;font-size:16px;margin-bottom:6px}
   .ok p{font-size:12.5px;color:var(--muted);line-height:1.7}
   .ok a{display:inline-block;margin-top:14px;text-decoration:none;background:var(--accent);color:#fff;border-radius:12px;padding:11px 18px;font-size:13px;font-weight:700}
+  .dk-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px}
+  .dk-head b{font-size:15px}
+  .dk-head span{font-size:11.5px;color:var(--muted)}
+  .dk-list{display:flex;flex-direction:column;gap:7px;margin-bottom:4px}
+  .dk-item{background:var(--bg);border:1px solid var(--line);border-radius:11px;padding:9px 11px;font-size:12.5px;line-height:1.55}
+  .dk-item .f{font-weight:700;color:var(--ink)}
+  .dk-item .b{color:var(--ink2);margin-top:3px}
+  .dk-more{font-size:11.5px;color:var(--muted);text-align:center;padding:6px 0 2px}
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>分享到小助手</h1>
   <div class="sub">內容只會存入這部裝置的瀏覽器，不會上傳。</div>
+  <div class="card" id="deck" style="display:none">
+    <div class="dk-head"><b id="dkName">分享的字卡</b><span id="dkMeta"></span></div>
+    <div class="dk-list" id="dkList"></div>
+    <div class="dk-more" id="dkMore"></div>
+    <div class="btns" style="margin-top:10px">
+      <button class="primary" onclick="importDeck()">⬇ 匯入到我的記憶卡</button>
+    </div>
+    <div class="note" style="text-align:left;margin-top:10px">匯入會新增一份清單，原有清單不受影響；卡片只含文字，不含圖片。</div>
+  </div>
   <div class="card" id="form">
     <label for="sTitle">標題</label>
     <input id="sTitle" placeholder="例如：想買的書" maxlength="80">
@@ -126,6 +143,63 @@ function saveAs(kind){
     var shown=t||(kind==='bookmark'?(data.title||'書籤'):(kind==='todo'?'新任務':(kind==='expense'?(data.note||'支出'):(kind==='voucher'?(data.title||'團購券'):'分享的筆記'))));
     done(r.msg,shown,file);
   }).catch(function(){toast('儲存失敗');});
+}
+/* ---------- 牌組連結：?pkg=<base64url> ---------- */
+var PKG=null;
+(function(){
+  var raw='';try{raw=new URLSearchParams(location.search).get('pkg')||'';}catch(e){}
+  if(!raw)return;
+  var d=(window.JLess&&JLess.deck)?JLess.deck.dec(raw):null;
+  if(!d||d.k!=='deck'||!Array.isArray(d.c)||!d.c.length){
+    document.getElementById('form').style.display='none';
+    document.getElementById('deck').style.display='block';
+    document.getElementById('dkName').textContent='連結無法讀取';
+    document.getElementById('dkMeta').textContent='';
+    document.getElementById('dkList').innerHTML='<div class="dk-item">這個分享連結已損壞、被截斷，或不是牌組連結。請對方重新分享一次。</div>';
+    document.querySelector('#deck .btns').style.display='none';
+    return;
+  }
+  PKG=d;
+  var n=d.c.length;
+  /* 用牌組連結進來時，頁面說「有人分享給你」，不是「分享到小助手」 */
+  try{
+    var h1=document.querySelector('h1'), sub=document.querySelector('.sub');
+    if(h1)h1.textContent='分享給你的字卡';
+    if(sub)sub.textContent='按下方按鈕即可匯入，卡片只存在你的裝置，不會上傳。';
+    var tip=document.querySelector('.wrap > .note');if(tip)tip.style.display='none';
+  }catch(e){}
+  document.getElementById('form').style.display='none';
+  document.getElementById('deck').style.display='block';
+  document.getElementById('dkName').textContent=String(d.n||'分享的字卡');
+  document.getElementById('dkMeta').textContent=n+' 張卡';
+  document.getElementById('dkList').innerHTML=d.c.slice(0,3).map(function(x){
+    return '<div class="dk-item"><div class="f">'+esc(String(x[0]||'（空白）'))+'</div><div class="b">'+esc(String(x[1]||'（空白）'))+'</div></div>';
+  }).join('');
+  document.getElementById('dkMore').textContent=n>3?('還有 '+(n-3)+' 張'):'';
+})();
+function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function importDeck(){
+  if(!PKG){toast('沒有可匯入的牌組');return;}
+  var d=null;try{d=JSON.parse(localStorage.getItem('flashcard_list_v1')||'null');}catch(e){}
+  if(!d||!Array.isArray(d.lists)||!d.lists.length){
+    d={ui:{layout:'grid',sort:'seq',filter:'all',density:'md',q:'',hideBack:false,listQ:''},
+       tts:{on:false,auto:true,loop:false,shuffle:false,dir:'fb',mode:'split',langF:'auto',langB:'auto',rate:1,gap:.3},
+       active:'',lists:[],quizHistory:[]};
+  }
+  var now=Date.now();
+  var id='L'+now.toString(36)+Math.random().toString(36).slice(2,6);
+  var cards=PKG.c.map(function(x,i){
+    return {id:'c'+now.toString(36)+i+Math.random().toString(36).slice(2,4),
+      front:String(x[0]||''),back:String(x[1]||''),star:false,done:false,weak:0,imgs:{},box:1,nextDue:0};
+  });
+  var base=String(PKG.n||'分享的字卡').slice(0,40);
+  var names=d.lists.map(function(l){return l.name;});
+  var name=base;
+  for(var k=2;names.indexOf(name)>=0&&k<99;k++)name=base+'（'+k+'）';
+  d.lists.unshift({id:id,name:name,ttsLang:PKG.lang||'putonghua',created:now,updated:now,pinned:false,archived:false,cards:cards});
+  d.active=id;
+  if(!lsSet('flashcard_list_v1',JSON.stringify(d))){toast('儲存失敗，可能是空間不足');return;}
+  done('已匯入 '+cards.length+' 張卡','清單：'+name,'remember.html?id='+encodeURIComponent(id));
 }
 function done(title,what,file){
   document.getElementById('form').style.display='none';
